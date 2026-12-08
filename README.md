@@ -118,7 +118,12 @@ arguments (an instance throws when the container is built):
 use Enabel\Monitoring\Scheduler\MonitoredCron;
 
 #[AsCronTask('30 4 * * *', stamps: [MonitoredCron::class => ['eip-export']])]
-// or by argument name, with a margin and a maximum runtime, both in minutes:
+```
+
+Or, by argument name, with a margin and a maximum runtime (both in minutes), instead of the form above
+(one attribute per task, or it is scheduled twice):
+
+```php
 #[AsCronTask('30 4 * * *', stamps: [MonitoredCron::class => ['slug' => 'eip-export', 'maxRuntime' => 30]])]
 ```
 
@@ -135,11 +140,17 @@ The check-ins are sent by the worker that handles the message: the scheduler wor
 is not forwarded, the worker of the target transport otherwise (also with
 `scheduler.use_messenger_routing`). A retried message does not open a second check-in.
 
-When the trigger is a cron expression of exactly 5 fields, the bundle describes the monitor to the
-tracker, which creates or updates it on the first check-in: the schedule, the timezone of the worker
-(`date.timezone`, which the trigger does not carry) and the optional `checkinMargin` and `maxRuntime`.
-Any other trigger (`every`, jitter, ...) still sends check-ins, but the monitor must be created by
-hand in the tracker first, with the same slug.
+When the trigger is a plain 5-field crontab expression (fields made of numbers or names, `*`, `,`,
+`-`, `/`), the bundle describes the monitor to the tracker, which creates or updates it on the first
+check-in: the schedule, the timezone and the optional `checkinMargin` and `maxRuntime`. The timezone is
+the PHP timezone of the worker (`date.timezone`): a timezone passed to `RecurringMessage::cron()` is
+not carried to the monitor, so keep the crons in the PHP timezone (do not pass one). Any other trigger
+(`every`, jitter, an expression that is not 5 plain fields, ...) still sends check-ins, but the monitor
+must be created by hand in the tracker first, with the same slug.
+
+On a transport shared with other messages, the `in_progress` check-in is sent when the worker picks the
+message up, which may be later than the scheduled minute: set a `checkinMargin` for tasks behind a busy
+queue.
 
 Check-ins are only sent when the client's environment is in `crons.environments` (`production` by
 default, and `SENTRY_ENVIRONMENT` is `$PLATFORM_ENVIRONMENT_TYPE` on Upsun) and a DSN is set. Monitoring
