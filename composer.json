@@ -24,6 +24,7 @@
         "symfony/monolog-bundle": "^4.0"
     },
     "require-dev": {
+        "dragonmantank/cron-expression": "^3.4",
         "ergebnis/composer-normalize": "^2.48",
         "phpunit/phpunit": "^13.0",
         "symfony/framework-bundle": "^8.0",
@@ -33,11 +34,12 @@
         "symfony/yaml": "^8.0"
     },
     "conflict": {
-        "jean85/pretty-package-versions": "<2.0"
+        "jean85/pretty-package-versions": "<2.0",
+        "symfony/scheduler": "<8.2"
     },
     "suggest": {
         "symfony/messenger": "Flushes the tracker logs after each message handled by a worker",
-        "symfony/scheduler": "For the cron check-ins of scheduled tasks, planned in a later version"
+        "symfony/scheduler": "Cron check-ins of the scheduled messages marked with the MonitoredCron stamp"
     },
     "minimum-stability": "stable",
     "autoload": {

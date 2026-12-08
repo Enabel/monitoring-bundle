@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Enabel\Monitoring;
 
+use Enabel\Monitoring\Scheduler\SendCronCheckIns;
 use Enabel\Monitoring\Sentry\BeforeSend;
 use Sentry\Monolog\ExceptionToSentryIssueHandler;
 use Sentry\Monolog\LogToSentryIssueHandler;
@@ -78,7 +79,7 @@ final class EnabelMonitoringBundle extends AbstractBundle
         $this->rejectLeftoverSentryHandlers($builder);
 
         // The bundle's own configuration, as loadExtension() will receive it later.
-        /** @var array{logs_level: string, user_info: bool, http_headers: list<string>} $config */
+        /** @var array{logs_level: string, user_info: bool, http_headers: list<string>, crons: array{environments: list<string>}} $config */
         $config = (new Processor())->processConfiguration(
             new Configuration($this, $builder, self::ALIAS),
             $builder->getExtensionConfig(self::ALIAS),
@@ -109,6 +110,12 @@ final class EnabelMonitoringBundle extends AbstractBundle
         $container->import('../config/services.php');
 
         $builder->getDefinition(LogsHandler::class)->setArgument('$level', $config['logs_level']);
+
+        if ($builder->hasDefinition(SendCronCheckIns::class)) {
+            /** @var array{environments: list<string>} $crons */
+            $crons = $config['crons'];
+            $builder->getDefinition(SendCronCheckIns::class)->setArgument('$environments', $crons['environments']);
+        }
     }
 
     public function configure(DefinitionConfigurator $definition): void
@@ -130,6 +137,18 @@ final class EnabelMonitoringBundle extends AbstractBundle
                     ->performNoDeepMerging()
                     ->scalarPrototype()->end()
                     ->defaultValue(['user-agent', 'accept-language', 'content-type'])
+                ->end()
+                ->arrayNode('crons')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->arrayNode('environments')
+                            ->info('Sentry environments that send the check-ins of scheduled messages marked MonitoredCron.')
+                            // Like http_headers, a later config file replaces the list.
+                            ->performNoDeepMerging()
+                            ->scalarPrototype()->end()
+                            ->defaultValue(['production'])
+                        ->end()
+                    ->end()
                 ->end()
             ->end()
         ;
