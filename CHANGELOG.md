@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.3.0](https://github.com/Enabel/monitoring-bundle/tree/v0.3.0) (2026-12-08)
+
+**Implemented enhancements:**
+
+- Web traffic: the Twig function `enabel_web_traffic()` renders the script tag of the tracker's Web Traffic plugin, built from the Sentry DSN (no other variable), in the Sentry environments of `enabel_monitoring.web_traffic.environments` (default `production`). Nothing is rendered without a DSN. `twig/twig` is suggested.
+
 ## [v0.2.0](https://github.com/Enabel/monitoring-bundle/tree/v0.2.0) (2026-12-08)
 
 **Implemented enhancements:**

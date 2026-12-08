@@ -5,7 +5,8 @@
 Sends the errors, traces and logs of Enabel Symfony applications to a Sentry-compatible tracker
 ([Rustrak](https://monitor.enabel.be) at Enabel), with personal data stripped before they leave the
 application. The bundle prepends the Sentry and Monolog configuration an application would otherwise
-copy from one project to the next. Scheduled tasks can report to the tracker as cron check-ins.
+copy from one project to the next. Scheduled tasks can report to the tracker as cron check-ins, and
+pages can load the tracker's Web Traffic script.
 
 ## Installation
 
@@ -65,12 +66,15 @@ enabel_monitoring:
     http_headers: [user-agent, accept-language, content-type]
     crons:
         environments: [production]
+    web_traffic:
+        environments: [production]
 ```
 
 `logs_level` is the minimum Monolog level of the logs sent to the tracker (`debug` to `emergency`).
 `user_info` attaches the signed-in user to events, see below. `http_headers` is the allow list of
 request headers kept on events; a later config file replaces it, it is never merged. `crons.environments`
-lists the Sentry environments that send cron check-ins (see below), and behaves the same way. The values are
+lists the Sentry environments that send cron check-ins (see below), and behaves the same way, as does
+`web_traffic.environments` for the Web Traffic script (see below). The values are
 read when the container is built: `%env(...)%` placeholders and parameters are not supported in them.
 
 ## What is sent
@@ -155,6 +159,41 @@ queue.
 Check-ins are only sent when the client's environment is in `crons.environments` (`production` by
 default, and `SENTRY_ENVIRONMENT` is `$PLATFORM_ENVIRONMENT_TYPE` on Upsun) and a DSN is set. Monitoring
 never throws an exception into the worker.
+
+## Web traffic
+
+Rustrak's Web Traffic plugin counts page views, visitors, pages, countries and browsers next to the
+errors. With `twig/twig` installed, one line in the `<head>` of the application's layout loads its
+script:
+
+```twig
+{# templates/base.html.twig #}
+{{ enabel_web_traffic() }}
+```
+
+It renders the plugin's standard tag, built from `SENTRY_DSN` (the tracker's address, the project id
+and the DSN's public key): no other variable is needed. It renders nothing without a DSN, or when the
+client's environment is not in `web_traffic.environments` (`production` by default, so preview
+environments are not counted). Then turn the plugin on for the project in the tracker: **Settings ›
+Plugins › Web Traffic › Configuration**.
+
+The plugin sets no cookie: a visitor is a hash of the address, the browser and a salt replaced every
+day, and the address is never stored, so no consent banner is needed. Browsers that send Do Not
+Track are skipped. Pages are grouped by full URL, locale and ids included.
+
+With NelmioSecurityBundle, allow the tracker in the Content Security Policy: `script-src` for the
+script and `connect-src` for the page views it sends. An application without `connect-src` falls back
+to `default-src` for it: declaring `connect-src` drops that fallback, so copy `'self'` and the hosts
+of `default-src` into it.
+
+```yaml
+# config/packages/nelmio_security.yaml
+nelmio_security:
+    csp:
+        enforce:
+            script-src: ['self', 'monitor.enabel.be']
+            connect-src: ['self', 'monitor.enabel.be']
+```
 
 ## Upsun
 
