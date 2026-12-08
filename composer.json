@@ -17,16 +17,27 @@
     ],
     "require": {
         "php": ">=8.4",
+        "sentry/sentry-symfony": "^5.17",
         "symfony/config": "^8.0",
         "symfony/dependency-injection": "^8.0",
-        "symfony/http-kernel": "^8.0"
+        "symfony/http-kernel": "^8.0",
+        "symfony/monolog-bundle": "^4.0"
     },
     "require-dev": {
         "ergebnis/composer-normalize": "^2.48",
         "phpunit/phpunit": "^13.0",
         "symfony/framework-bundle": "^8.0",
+        "symfony/messenger": "^8.0",
         "symfony/phpunit-bridge": "^8.0",
+        "symfony/scheduler": "^8.0",
         "symfony/yaml": "^8.0"
+    },
+    "conflict": {
+        "jean85/pretty-package-versions": "<2.0"
+    },
+    "suggest": {
+        "symfony/messenger": "Flushes the tracker logs after each message handled by a worker",
+        "symfony/scheduler": "For the cron check-ins of scheduled tasks, planned in a later version"
     },
     "minimum-stability": "stable",
     "autoload": {
