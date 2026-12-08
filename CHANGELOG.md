@@ -9,4 +9,3 @@
 - `enabel_monitoring` configuration: `logs_level` (default `warning`), `user_info` (default `false`) and `http_headers` (default `user-agent`, `accept-language`, `content-type`).
 - Logs flushed after each message handled or failed by a Messenger worker (when `symfony/messenger` is installed).
 - In `prod`, 404, 405, 400 and 403 exceptions are logged below `error`.
-- Planned: cron check-ins of scheduled tasks and monitored messages.
