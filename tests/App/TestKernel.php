@@ -50,7 +50,8 @@ final class TestKernel extends Kernel
     }
 
     /**
-     * @param array<string, array<string, mixed>> $config extension name => configuration, loaded after the defaults
+     * @param array<string, array<string, mixed>> $config extension name => configuration, loaded after the defaults;
+     *                                                    the "parameters" key sets container parameters
      */
     public function __construct(string $environment = 'test', private readonly array $config = [])
     {
@@ -105,13 +106,18 @@ final class TestKernel extends Kernel
         $sentry['options'] = (\is_array($options) ? $options : []) + ['transport' => InMemoryTransport::class];
         $config['sentry'] = $sentry + ['dsn' => 'http://public@localhost/1'];
 
-        $container->register(InMemoryTransport::class, InMemoryTransport::class)
-            ->setArgument('$dsn', $config['sentry']['dsn'])
-            ->setPublic(true);
+        $container->register(InMemoryTransport::class, InMemoryTransport::class)->setPublic(true);
 
-        // What the application's .env would define.
-        $container->setParameter('env(SENTRY_ENVIRONMENT)', 'test');
+        // As in an application's .env, where an empty value disables tracing.
         $container->setParameter('env(SENTRY_TRACES_SAMPLE_RATE)', '');
+
+        foreach ($config['parameters'] ?? [] as $name => $value) {
+            if (!\is_string($value)) {
+                throw new \InvalidArgumentException(\sprintf('Parameter "%s" must be a string.', $name));
+            }
+            $container->setParameter($name, $value);
+        }
+        unset($config['parameters']);
 
         foreach ($config as $extension => $values) {
             $container->loadFromExtension($extension, $values);

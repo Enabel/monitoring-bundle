@@ -77,6 +77,15 @@ final class EnabelMonitoringBundle extends AbstractBundle
             $builder->getExtensionConfig(self::ALIAS),
         );
 
+        // An application that defines neither variable gets no EnvNotFoundException from its logger:
+        // no DSN (nothing sent) and the kernel environment. Its .env or own parameter still wins.
+        if (!$builder->hasParameter('env(SENTRY_DSN)')) {
+            $builder->setParameter('env(SENTRY_DSN)', '');
+        }
+        if (!$builder->hasParameter('env(SENTRY_ENVIRONMENT)')) {
+            $builder->setParameter('env(SENTRY_ENVIRONMENT)', $builder->getParameter('kernel.environment'));
+        }
+
         $builder->prependExtensionConfig('sentry', $this->sentryConfig($config['user_info'], $config['http_headers']));
         $builder->prependExtensionConfig('monolog', self::MONOLOG_CONFIG);
 

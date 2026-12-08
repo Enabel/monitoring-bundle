@@ -92,9 +92,28 @@ final class SentryConfigurationTest extends TestCase
         $this->logger()->error('Something failed', ['exception' => new \RuntimeException('Something failed')]);
         $this->logger()->error('Something else failed');
 
+        // A client without DSN: the SDK's HttpTransport drops every event (replaced here by the
+        // in-memory transport, which records them anyway).
         self::assertNull($this->options()->getDsn());
         self::assertNull($this->options()->getTracesSampleRate());
-        self::assertCount(0, $this->transport()->events());
+    }
+
+    public function testUndefinedEnvVarsFallBackToDefaults(): void
+    {
+        // The DSN of the bundle's own block, with neither SENTRY_DSN nor SENTRY_ENVIRONMENT defined.
+        $this->boot(['sentry' => ['dsn' => '%env(SENTRY_DSN)%']]);
+
+        $this->logger()->error('Something failed', ['exception' => new \RuntimeException('Something failed')]);
+
+        self::assertNull($this->options()->getDsn());
+        self::assertSame('test', $this->options()->getEnvironment(), 'The kernel environment.');
+    }
+
+    public function testApplicationEnvVarDefaultsWin(): void
+    {
+        $this->boot(['parameters' => ['env(SENTRY_ENVIRONMENT)' => 'staging']]);
+
+        self::assertSame('staging', $this->options()->getEnvironment());
     }
 
     public function testApplicationOverrideWins(): void
