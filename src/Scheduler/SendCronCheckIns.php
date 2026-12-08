@@ -52,7 +52,9 @@ final class SendCronCheckIns implements EventSubscriberInterface
     public static function getSubscribedEvents(): array
     {
         return [
-            WorkerMessageReceivedEvent::class => 'onReceived',
+            // After the listener of messenger:failed:retry --redispatch, which sets shouldHandle(false): that run is the
+            // one of the redispatched message, in another worker.
+            WorkerMessageReceivedEvent::class => ['onReceived', -10],
             WorkerMessageHandledEvent::class => 'onHandled',
             WorkerMessageFailedEvent::class => 'onFailed',
         ];
@@ -64,7 +66,7 @@ final class SendCronCheckIns implements EventSubscriberInterface
             $envelope = $event->getEnvelope();
             $cron = $this->monitoredCron($envelope);
             $scheduled = $envelope->last(ScheduledStamp::class);
-            if (null === $cron || null === $scheduled || null !== $envelope->last(CheckInStamp::class) || $this->isOnlyForwarded($envelope)) {
+            if (null === $cron || null === $scheduled || !$event->shouldHandle() || $this->isOpen($envelope) || $this->isOnlyForwarded($envelope)) {
                 return;
             }
 
@@ -79,7 +81,7 @@ final class SendCronCheckIns implements EventSubscriberInterface
 
     public function onHandled(WorkerMessageHandledEvent $event): void
     {
-        $this->close($event->getEnvelope(), CheckInStatus::ok());
+        $this->close($event, CheckInStatus::ok());
     }
 
     public function onFailed(WorkerMessageFailedEvent $event): void
@@ -88,22 +90,35 @@ final class SendCronCheckIns implements EventSubscriberInterface
             return;
         }
 
-        $this->close($event->getEnvelope(), CheckInStatus::error());
+        $this->close($event, CheckInStatus::error());
     }
 
-    private function close(Envelope $envelope, CheckInStatus $status): void
+    private function close(WorkerMessageHandledEvent|WorkerMessageFailedEvent $event, CheckInStatus $status): void
     {
         try {
+            $envelope = $event->getEnvelope();
             $cron = $this->monitoredCron($envelope);
             $stamp = $envelope->last(CheckInStamp::class);
-            if (null === $cron || null === $stamp) {
+            if (null === $cron || null === $stamp || $stamp->closed) {
                 return;
             }
 
             $this->hub->captureCheckIn($cron->slug, $status, microtime(true) - $stamp->startedAt, null, $stamp->checkInId);
+            $event->addStamps(new CheckInStamp($stamp->checkInId, $stamp->startedAt, true));
         } catch (\Throwable) {
             // Never an exception from monitoring.
         }
+    }
+
+    /**
+     * A retry of the same run keeps its open check-in; a closed one (run failed for good, then retried
+     * by hand from the failure transport) starts a new run.
+     */
+    private function isOpen(Envelope $envelope): bool
+    {
+        $stamp = $envelope->last(CheckInStamp::class);
+
+        return null !== $stamp && !$stamp->closed;
     }
 
     /**

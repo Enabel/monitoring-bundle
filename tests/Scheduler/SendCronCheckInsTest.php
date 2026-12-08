@@ -32,6 +32,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Stamp\RedispatchStamp;
+use Symfony\Component\Messenger\Stamp\SentToFailureTransportStamp;
 use Symfony\Component\Messenger\Stamp\StampInterface;
 use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
 use Symfony\Component\Messenger\Stamp\TrustStamp;
@@ -111,6 +112,48 @@ final class SendCronCheckInsTest extends TestCase
         $this->receive($envelope);
 
         self::assertCount(1, $this->checkIns());
+    }
+
+    public function testManualRetryFromTheFailureTransportIsANewRun(): void
+    {
+        $this->boot(self::PRODUCTION);
+        $first = $this->receive($this->envelope())->getEnvelope();
+        $failed = new WorkerMessageFailedEvent($first, 'async', new UnrecoverableMessageHandlingException('no retry'));
+        $this->dispatcher()->dispatch($failed);
+
+        // What the failure transport keeps, and messenger:failed:retry delivers (SentToFailureTransportStamp).
+        $stored = $failed->getEnvelope()->with(new SentToFailureTransportStamp('async'));
+        $second = $this->receive($stored);
+        $this->dispatcher()->dispatch(new WorkerMessageHandledEvent($second->getEnvelope(), 'failed'));
+
+        $checkIns = $this->checkIns();
+        self::assertCount(4, $checkIns);
+        self::assertSame(['in_progress', 'error', 'in_progress', 'ok'], array_map(static fn (CheckIn $c): string => (string) $c->getStatus(), $checkIns));
+        self::assertSame($checkIns[0]->getId(), $checkIns[1]->getId());
+        self::assertNotSame($checkIns[0]->getId(), $checkIns[2]->getId());
+        self::assertSame($checkIns[2]->getId(), $checkIns[3]->getId());
+    }
+
+    public function testRedispatchedRetryIsANewRunInTheWorkerThatHandlesIt(): void
+    {
+        $this->boot(self::PRODUCTION);
+        $first = $this->receive($this->envelope())->getEnvelope();
+        $failed = new WorkerMessageFailedEvent($first, 'async', new UnrecoverableMessageHandlingException('no retry'));
+        $this->dispatcher()->dispatch($failed);
+
+        // messenger:failed:retry --redispatch: the failure worker does not handle the message (it sends it again,
+        // without SentToFailureTransportStamp), and another worker receives it.
+        $dispatcher = $this->dispatcher();
+        $skip = static fn (WorkerMessageReceivedEvent $e) => $e->shouldHandle(false);
+        $dispatcher->addListener(WorkerMessageReceivedEvent::class, $skip);
+        $this->receive($failed->getEnvelope()->with(new SentToFailureTransportStamp('async')));
+        self::assertCount(2, $this->checkIns(), 'The failure worker opens nothing.');
+        $dispatcher->removeListener(WorkerMessageReceivedEvent::class, $skip);
+
+        $again = $this->receive($failed->getEnvelope());
+        $this->dispatcher()->dispatch(new WorkerMessageHandledEvent($again->getEnvelope(), 'async'));
+
+        self::assertCount(4, $this->checkIns());
     }
 
     public function testSchedulerWorkerThatOnlyForwardsToATransportSendsNothing(): void

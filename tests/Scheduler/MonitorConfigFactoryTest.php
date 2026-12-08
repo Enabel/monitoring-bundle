@@ -70,6 +70,21 @@ final class MonitorConfigFactoryTest extends TestCase
         self::assertNull((new MonitorConfigFactory())->fromScheduledStamp($this->stamp(new PeriodicalTrigger(3600)), new MonitoredCron('hourly')));
     }
 
+    public function testNamesAndStepsAreCronFields(): void
+    {
+        foreach (['0 4 * * MON-FRI', '*/15 * * JAN *', '0 0 1,15 * 1-5', '0 0 ? * mon'] as $expression) {
+            $config = (new MonitorConfigFactory())->fromScheduledStamp($this->stamp(new SerializedTrigger($expression)), new MonitoredCron('x'));
+            self::assertSame($expression, $config?->getSchedule()->getValue(), $expression);
+        }
+    }
+
+    public function testFiveWordDescriptionsThatAreNotCronHaveNoMonitorConfig(): void
+    {
+        foreach (['every 1 hour 30 minutes', 'every 1 day 12 hours', 'my custom trigger runs often', '0 4 * * FOO', '0 4 * * MONDAY'] as $description) {
+            self::assertNull((new MonitorConfigFactory())->fromScheduledStamp($this->stamp(new SerializedTrigger($description)), new MonitoredCron('x')), $description);
+        }
+    }
+
     public function testJitterHasNoMonitorConfig(): void
     {
         self::assertNull((new MonitorConfigFactory())->fromScheduledStamp($this->stamp(new SerializedTrigger('30 4 * * * with 0-60 second jitter')), new MonitoredCron('nightly')));

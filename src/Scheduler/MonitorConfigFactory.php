@@ -20,6 +20,12 @@ use Symfony\Component\Scheduler\Messenger\ScheduledStamp;
  */
 final class MonitorConfigFactory
 {
+    private const string NAME = 'JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|SUN|MON|TUE|WED|THU|FRI|SAT';
+    private const string VALUE = '(?:\d+|'.self::NAME.')';
+    private const string ITEM = '(?:\*|'.self::VALUE.'(?:-'.self::VALUE.')?)(?:\/\d+)?';
+    private const string FIELD = '(?:\?|'.self::ITEM.'(?:,'.self::ITEM.')*)';
+    private const string CRON = '~^'.self::FIELD.'(?:\s+'.self::FIELD.'){4}$~i';
+
     /**
      * Only a 5-field cron expression can be described to the tracker: "every 1 hour", jitter or
      * periodic triggers give null, and the monitor must then exist in the tracker already.
@@ -29,7 +35,8 @@ final class MonitorConfigFactory
     {
         $expression = trim((string) $stamp->messageContext->trigger);
 
-        if (1 !== preg_match('~^(?:[\w*,/?-]+\s+){4}[\w*,/?-]+$~', $expression)) {
+        // Digits, "*", ",", "-", "/" and month or weekday names, "?" alone: "every 1 hour 30 minutes" has five words too.
+        if (1 !== preg_match(self::CRON, $expression)) {
             return null;
         }
 
