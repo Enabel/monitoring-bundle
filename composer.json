@@ -36,8 +36,8 @@
         "symfony/scheduler": "<8.2"
     },
     "suggest": {
-        "symfony/messenger": "Needed for cron check-ins of monitored messages",
-        "symfony/scheduler": "Needed for cron check-ins of scheduled tasks"
+        "symfony/messenger": "Flushes the tracker logs after each message handled by a worker",
+        "symfony/scheduler": "For the cron check-ins of scheduled tasks, planned in a later version"
     },
     "minimum-stability": "stable",
     "autoload": {

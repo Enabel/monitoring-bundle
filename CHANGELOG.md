@@ -9,3 +9,4 @@
 - `enabel_monitoring` configuration: `logs_level` (default `warning`), `user_info` (default `false`) and `http_headers` (default `user-agent`, `accept-language`, `content-type`).
 - Logs flushed after each message handled or failed by a Messenger worker (when `symfony/messenger` is installed).
 - In `prod`, 404, 405, 400 and 403 exceptions are logged below `error`.
+- Installation checks: the container build stops with an actionable `LogicException` when SentryBundle or MonologBundle is not enabled in the current environment, or when a Sentry Monolog handler is left from an older setup.

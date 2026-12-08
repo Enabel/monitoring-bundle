@@ -32,6 +32,15 @@ Then clean up what the recipes and older setups left behind:
 - Do not declare Monolog handlers named `sentry_logs`, `sentry_exceptions` or `sentry_messages`: the
   bundle prepends them, and Monolog merges handlers of the same name, it cannot remove them.
 
+The container build stops with a `LogicException` on the two mistakes that would otherwise go unnoticed
+or end in an obscure error:
+
+- SentryBundle or MonologBundle not enabled in the current environment: *EnabelMonitoringBundle needs
+  SentryBundle and MonologBundle enabled for all environments*. Set both to `['all' => true]`.
+- A Monolog handler of `type: sentry`, or of `type: service` with `id: Sentry\Monolog\Handler`, left
+  from an older setup: *The Monolog handler "sentry" sends errors to Sentry next to the handlers of
+  EnabelMonitoringBundle*. Remove it, including from `when@prod` blocks.
+
 ## Environment variables
 
 | Variable | Role |
@@ -44,7 +53,7 @@ Then clean up what the recipes and older setups left behind:
 When the application defines neither `SENTRY_DSN` nor `SENTRY_ENVIRONMENT`, the bundle falls back to
 `SENTRY_DSN=''` (nothing sent, and no `EnvNotFoundException` from the logger) and to the kernel
 environment for `SENTRY_ENVIRONMENT`. A real environment variable or a `.env` entry always wins.
-Dev, test and CI therefore send nothing without any setup.
+Dev, test and CI therefore send nothing without any setup, unless `.env` defines `SENTRY_DSN`.
 
 ## Configuration
 
@@ -77,7 +86,11 @@ Never sent:
   country and network to the headers);
 - the log context of issues logged on the `app` channel, which may hold e-mail addresses (other
   channels, such as `messenger` or `request`, only carry technical context and keep it);
-- 4xx HTTP exceptions: scanners, refused access and invalid input would bury the real errors.
+- 4xx HTTP exceptions (an `HttpExceptionInterface` with a status code below 500): scanners, refused access and invalid input would bury the real errors.
+
+The `{placeholder}` values of a message logged as an error are interpolated into the issue's message by
+the PSR-3 processor, on every channel: do not use personal data, such as an e-mail address, as a
+placeholder in an error message. Pass it in the context, which is dropped on the `app` channel.
 
 `user_info: true` adds the signed-in user (its Symfony identifier) and the impersonator, still
 without IP.

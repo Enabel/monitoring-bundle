@@ -85,7 +85,7 @@ final class SentryConfigurationTest extends TestCase
         self::assertCount(1, $this->transport()->events());
     }
 
-    public function testEmptyDsnSendsNothing(): void
+    public function testEmptyDsnLeavesTheClientWithoutDsn(): void
     {
         $this->boot(['sentry' => ['dsn' => '']]);
 
