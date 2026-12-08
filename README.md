@@ -178,8 +178,9 @@ environments are not counted). Then turn the plugin on for the project in the tr
 Plugins › Web Traffic › Configuration**.
 
 The plugin sets no cookie: a visitor is a hash of the address, the browser and a salt replaced every
-day, and the address is never stored, so no consent banner is needed. Browsers that send Do Not
-Track are skipped. Pages are grouped by full URL, locale and ids included.
+day, and the address is never stored. Browsers that send Do Not Track are skipped as long as the
+plugin's *Respect Do Not Track* setting stays on (the default, an instance setting in the tracker).
+Pages are grouped by full URL, locale and ids included.
 
 With NelmioSecurityBundle, allow the tracker in the Content Security Policy: `script-src` for the
 script and `connect-src` for the page views it sends. An application without `connect-src` falls back
