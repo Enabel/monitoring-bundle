@@ -29,6 +29,7 @@ final class ConfigurationTest extends TestCase
             'user_info' => false,
             'http_headers' => ['user-agent', 'accept-language', 'content-type'],
             'crons' => ['environments' => ['production']],
+            'web_traffic' => ['environments' => ['production']],
         ], $this->process([]));
     }
 
@@ -39,7 +40,8 @@ final class ConfigurationTest extends TestCase
             'user_info' => true,
             'http_headers' => ['user-agent'],
             'crons' => ['environments' => ['production', 'staging']],
-        ], $this->process(['logs_level' => 'info', 'user_info' => true, 'http_headers' => ['user-agent'], 'crons' => ['environments' => ['production', 'staging']]]));
+            'web_traffic' => ['environments' => ['staging']],
+        ], $this->process(['logs_level' => 'info', 'user_info' => true, 'http_headers' => ['user-agent'], 'crons' => ['environments' => ['production', 'staging']], 'web_traffic' => ['environments' => ['staging']]]));
     }
 
     public function testUnknownLevelIsRejected(): void
@@ -64,6 +66,15 @@ final class ConfigurationTest extends TestCase
             ['crons' => ['environments' => ['production']]],
             ['crons' => ['environments' => ['staging']]],
         ), ['crons' => true]));
+    }
+
+    public function testWebTrafficEnvironmentsOfALaterFileReplaceTheEarlierOnes(): void
+    {
+        // An empty list in a later file turns the script off everywhere.
+        self::assertSame(['web_traffic' => ['environments' => []]], array_intersect_key($this->process(
+            ['web_traffic' => ['environments' => ['production']]],
+            ['web_traffic' => ['environments' => []]],
+        ), ['web_traffic' => true]));
     }
 
     /**

@@ -17,6 +17,7 @@ use Sentry\SentryBundle\SentryBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Bundle\MonologBundle\MonologBundle;
+use Symfony\Bundle\TwigBundle\TwigBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
@@ -85,6 +86,9 @@ final class TestKernel extends Kernel
         }
         if (isset($this->config['scheduler'])) {
             $bundles[] = new SchedulerBundle();
+        }
+        if (isset($this->config['twig'])) {
+            $bundles[] = new TwigBundle();
         }
 
         foreach ($bundles as $bundle) {
