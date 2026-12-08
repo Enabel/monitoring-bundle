@@ -15,6 +15,7 @@ use Enabel\Monitoring\Messenger\FlushSentryLogsAfterMessage;
 use Enabel\Monitoring\Scheduler\MonitorConfigFactory;
 use Enabel\Monitoring\Scheduler\SendCronCheckIns;
 use Enabel\Monitoring\Sentry\BeforeSend;
+use Enabel\Monitoring\Twig\WebTrafficExtension;
 use Monolog\Level;
 use Monolog\Processor\PsrLogMessageProcessor;
 use Sentry\Monolog\ExceptionToSentryIssueHandler;
@@ -23,6 +24,7 @@ use Sentry\SentryBundle\Monolog\LogsHandler;
 use Sentry\State\HubInterface;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Scheduler\Messenger\ScheduledStamp;
+use Twig\Extension\AbstractExtension;
 
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
@@ -79,5 +81,12 @@ return static function (ContainerConfigurator $container): void {
                 '$sendersLocator' => service('messenger.senders_locator')->nullOnInvalid(),
             ])
             ->tag('kernel.event_subscriber');
+    }
+
+    // twig/twig is only suggested. $environments is set from enabel_monitoring.web_traffic.environments.
+    if (class_exists(AbstractExtension::class)) {
+        $services->set(WebTrafficExtension::class)
+            ->args(['$hub' => service(HubInterface::class)])
+            ->tag('twig.extension');
     }
 };

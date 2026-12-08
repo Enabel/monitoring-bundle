@@ -31,7 +31,9 @@
         "symfony/messenger": "^8.0",
         "symfony/phpunit-bridge": "^8.0",
         "symfony/scheduler": "^8.0",
-        "symfony/yaml": "^8.0"
+        "symfony/twig-bundle": "^8.0",
+        "symfony/yaml": "^8.0",
+        "twig/twig": "^3.0"
     },
     "conflict": {
         "jean85/pretty-package-versions": "<2.0",
@@ -39,7 +41,8 @@
     },
     "suggest": {
         "symfony/messenger": "Flushes the tracker logs after each message handled by a worker",
-        "symfony/scheduler": "Cron check-ins of the scheduled messages marked with the MonitoredCron stamp"
+        "symfony/scheduler": "Cron check-ins of the scheduled messages marked with the MonitoredCron stamp",
+        "twig/twig": "The enabel_web_traffic() function, which loads the Web Traffic script of the tracker"
     },
     "minimum-stability": "stable",
     "autoload": {
