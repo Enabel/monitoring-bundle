@@ -47,17 +47,26 @@ final class ConfigurationTest extends TestCase
         $this->process(['logs_level' => 'loud']);
     }
 
+    public function testHttpHeadersOfALaterFileReplaceTheEarlierOnes(): void
+    {
+        // An allow list must never grow silently, e.g. when config/packages/prod/ adds a file.
+        self::assertSame(['accept-language'], $this->process(
+            ['http_headers' => ['user-agent', 'content-type']],
+            ['http_headers' => ['accept-language']],
+        )['http_headers']);
+    }
+
     /**
-     * @param array<string, mixed> $config
+     * @param array<string, mixed> ...$configs one per config file
      *
      * @return array<mixed>
      */
-    private function process(array $config): array
+    private function process(array ...$configs): array
     {
         $bundle = new EnabelMonitoringBundle();
         $treeBuilder = new TreeBuilder('enabel_monitoring');
         $bundle->configure(new DefinitionConfigurator($treeBuilder, new DefinitionFileLoader($treeBuilder, new FileLocator()), __DIR__, __FILE__));
 
-        return (new Processor())->process($treeBuilder->buildTree(), [$config]);
+        return (new Processor())->process($treeBuilder->buildTree(), $configs);
     }
 }

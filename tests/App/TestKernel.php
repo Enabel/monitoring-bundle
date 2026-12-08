@@ -12,28 +12,63 @@ declare(strict_types=1);
 namespace Enabel\Monitoring\Tests\App;
 
 use Enabel\Monitoring\EnabelMonitoringBundle;
+use Psr\Log\LoggerInterface;
 use Sentry\SentryBundle\SentryBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Bundle\MonologBundle\MonologBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Kernel;
+use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
 /**
  * Minimal application: boots the bundle with the given extension configuration
  * (['sentry' => [...], 'enabel_monitoring' => [...]]) and captures Sentry events in memory.
+ *
+ * The "prod" environment runs without debug, like a real production container. Its cache is not
+ * checked for freshness then, so it is rebuilt for every kernel.
  */
 final class TestKernel extends Kernel
 {
     use MicroKernelTrait;
 
     /**
+     * Personal data the tests look for in the captured events, never written as a literal: the
+     * stack frames of an event carry the source lines around them.
+     */
+    public static function email(): string
+    {
+        return implode('@', ['jane.doe', 'example.org']);
+    }
+
+    public static function clientIp(): string
+    {
+        return implode('.', [203, 0, 113, 7]);
+    }
+
+    /**
      * @param array<string, array<string, mixed>> $config extension name => configuration, loaded after the defaults
      */
     public function __construct(string $environment = 'test', private readonly array $config = [])
     {
-        parent::__construct($environment, true);
+        parent::__construct($environment, 'prod' !== $environment);
+
+        if (!$this->debug) {
+            (new Filesystem())->remove($this->getCacheDir());
+        }
+    }
+
+    /**
+     * GET /log-error: logs an error with an exception and an e-mail address on the app channel.
+     */
+    public function logError(LoggerInterface $logger): Response
+    {
+        $logger->error('Something failed', ['exception' => new \RuntimeException('Something failed'), 'email' => self::email()]);
+
+        return new Response('logged');
     }
 
     public function registerBundles(): iterable
@@ -56,8 +91,6 @@ final class TestKernel extends Kernel
 
     protected function configureContainer(ContainerBuilder $container, LoaderInterface $loader): void
     {
-        $container->register(InMemoryTransport::class, InMemoryTransport::class)->setPublic(true);
-
         $container->loadFromExtension('framework', [
             'secret' => 'test',
             'test' => true,
@@ -70,15 +103,23 @@ final class TestKernel extends Kernel
         $sentry = $config['sentry'] ?? [];
         $options = $sentry['options'] ?? [];
         $sentry['options'] = (\is_array($options) ? $options : []) + ['transport' => InMemoryTransport::class];
-        $config['sentry'] = $sentry + [
-            'dsn' => 'http://public@localhost/1',
-            // Keep PHPUnit's own handlers: the tests report through the hub explicitly.
-            'register_error_listener' => false,
-            'register_error_handler' => false,
-        ];
+        $config['sentry'] = $sentry + ['dsn' => 'http://public@localhost/1'];
+
+        $container->register(InMemoryTransport::class, InMemoryTransport::class)
+            ->setArgument('$dsn', $config['sentry']['dsn'])
+            ->setPublic(true);
+
+        // What the application's .env would define.
+        $container->setParameter('env(SENTRY_ENVIRONMENT)', 'test');
+        $container->setParameter('env(SENTRY_TRACES_SAMPLE_RATE)', '');
 
         foreach ($config as $extension => $values) {
             $container->loadFromExtension($extension, $values);
         }
+    }
+
+    private function configureRoutes(RoutingConfigurator $routes): void
+    {
+        $routes->add('log_error', '/log-error')->controller([$this, 'logError']);
     }
 }

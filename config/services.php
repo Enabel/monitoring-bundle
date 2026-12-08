@@ -1,0 +1,52 @@
+<?php
+
+/*
+ * This file is part of the Enabel Monitoring package.
+ * Copyright (c) Enabel <https://enabel.be/>
+ * For the full copyright and license information, please view the LICENSE
+ * file that was distributed with this source code.
+ */
+
+declare(strict_types=1);
+
+namespace Symfony\Component\DependencyInjection\Loader\Configurator;
+
+use Enabel\Monitoring\Sentry\BeforeSend;
+use Monolog\Level;
+use Monolog\Processor\PsrLogMessageProcessor;
+use Sentry\Monolog\ExceptionToSentryIssueHandler;
+use Sentry\Monolog\LogToSentryIssueHandler;
+use Sentry\SentryBundle\Monolog\LogsHandler;
+use Sentry\State\HubInterface;
+
+return static function (ContainerConfigurator $container): void {
+    $services = $container->services();
+
+    // before_send and before_send_transaction of the Sentry client.
+    $services->set(BeforeSend::class);
+
+    // Tracker logs (handler "sentry_logs", app channel only). $level is set from enabel_monitoring.logs_level.
+    $services->set(LogsHandler::class);
+
+    // Tracker issues, for anything logged as an error on any channel: with an exception...
+    $services->set(ExceptionToSentryIssueHandler::class)
+        ->args([
+            '$hub' => service(HubInterface::class),
+            '$level' => Level::Error,
+        ]);
+
+    // ...and without one. No log context on the issue: on the app channel it goes to the logs.
+    $services->set(LogToSentryIssueHandler::class)
+        ->args([
+            '$hub' => service(HubInterface::class),
+            '$level' => Level::Error,
+            '$fillExtraContext' => false,
+        ]);
+
+    // A "service" handler gets no PsrLogMessageProcessor from MonologBundle: without it, a failed
+    // message or command would reach the tracker as "... handling message {class} ...".
+    $services->set('enabel_monitoring.psr_log_message_processor', PsrLogMessageProcessor::class)
+        ->args(['$removeUsedContextFields' => true])
+        ->tag('monolog.processor', ['handler' => 'sentry_exceptions'])
+        ->tag('monolog.processor', ['handler' => 'sentry_messages']);
+};

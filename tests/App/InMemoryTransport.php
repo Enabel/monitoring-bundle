@@ -19,14 +19,24 @@ use Sentry\Transport\TransportInterface;
 
 /**
  * Keeps in memory what Sentry would send, so that tests can inspect it.
+ *
+ * Like the SDK's HttpTransport, it skips every event when the client has no DSN.
  */
 final class InMemoryTransport implements TransportInterface
 {
     /** @var list<Event> */
     private array $events = [];
 
+    public function __construct(private readonly ?string $dsn = null)
+    {
+    }
+
     public function send(Event $event): Result
     {
+        if (null === $this->dsn || '' === $this->dsn) {
+            return new Result(ResultStatus::skipped(), $event);
+        }
+
         $this->events[] = $event;
 
         return new Result(ResultStatus::success(), $event);
