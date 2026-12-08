@@ -12,6 +12,8 @@ declare(strict_types=1);
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
 use Enabel\Monitoring\Messenger\FlushSentryLogsAfterMessage;
+use Enabel\Monitoring\Scheduler\MonitorConfigFactory;
+use Enabel\Monitoring\Scheduler\SendCronCheckIns;
 use Enabel\Monitoring\Sentry\BeforeSend;
 use Monolog\Level;
 use Monolog\Processor\PsrLogMessageProcessor;
@@ -20,6 +22,7 @@ use Sentry\Monolog\LogToSentryIssueHandler;
 use Sentry\SentryBundle\Monolog\LogsHandler;
 use Sentry\State\HubInterface;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
+use Symfony\Component\Scheduler\Messenger\ScheduledStamp;
 
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
@@ -61,6 +64,20 @@ return static function (ContainerConfigurator $container): void {
     if (class_exists(WorkerMessageHandledEvent::class)) {
         // A worker runs for an hour: the SDK flushes the logs only at kernel.terminate or when a command ends.
         $services->set(FlushSentryLogsAfterMessage::class)
+            ->tag('kernel.event_subscriber');
+    }
+
+    // symfony/scheduler is only suggested, and needs symfony/messenger.
+    if (class_exists(ScheduledStamp::class) && class_exists(WorkerMessageHandledEvent::class)) {
+        $services->set(MonitorConfigFactory::class);
+
+        // $environments is set from enabel_monitoring.crons.environments.
+        $services->set(SendCronCheckIns::class)
+            ->args([
+                '$hub' => service(HubInterface::class),
+                '$monitorConfigFactory' => service(MonitorConfigFactory::class),
+                '$sendersLocator' => service('messenger.senders_locator')->nullOnInvalid(),
+            ])
             ->tag('kernel.event_subscriber');
     }
 };

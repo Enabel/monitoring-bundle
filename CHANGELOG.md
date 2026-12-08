@@ -1,5 +1,14 @@
 # Changelog
 
+## [v0.2.0](https://github.com/Enabel/monitoring-bundle/tree/v0.2.0) (2026-12-08)
+
+**Implemented enhancements:**
+
+- Cron check-ins: a scheduled message marked with the `MonitoredCron` stamp (on `#[AsCronTask(stamps: ...)]` or in an `Envelope` of a `RecurringMessage`) reports each run to the tracker as `in_progress`, then `ok` or `error`. The check-ins come from the worker that handles the message, also when it is forwarded to another transport.
+- The monitor is created or updated in the tracker on the first check-in from a 5-field cron trigger, with the timezone of the worker and the optional `checkinMargin` and `maxRuntime` (minutes). Other triggers need the monitor created by hand.
+- `enabel_monitoring.crons.environments` (default `production`): the Sentry environments that send check-ins. Nothing is sent without a DSN, and monitoring never throws into the worker.
+- `symfony/scheduler` below 8.2 is declared as a conflict.
+
 ## [v0.1.0](https://github.com/Enabel/monitoring-bundle/tree/v0.1.0) (2026-12-08)
 
 **Implemented enhancements:**

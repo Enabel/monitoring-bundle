@@ -28,6 +28,7 @@ final class ConfigurationTest extends TestCase
             'logs_level' => 'warning',
             'user_info' => false,
             'http_headers' => ['user-agent', 'accept-language', 'content-type'],
+            'crons' => ['environments' => ['production']],
         ], $this->process([]));
     }
 
@@ -37,7 +38,8 @@ final class ConfigurationTest extends TestCase
             'logs_level' => 'info',
             'user_info' => true,
             'http_headers' => ['user-agent'],
-        ], $this->process(['logs_level' => 'info', 'user_info' => true, 'http_headers' => ['user-agent']]));
+            'crons' => ['environments' => ['production', 'staging']],
+        ], $this->process(['logs_level' => 'info', 'user_info' => true, 'http_headers' => ['user-agent'], 'crons' => ['environments' => ['production', 'staging']]]));
     }
 
     public function testUnknownLevelIsRejected(): void
@@ -54,6 +56,14 @@ final class ConfigurationTest extends TestCase
             ['http_headers' => ['user-agent', 'content-type']],
             ['http_headers' => ['accept-language']],
         )['http_headers']);
+    }
+
+    public function testCronEnvironmentsOfALaterFileReplaceTheEarlierOnes(): void
+    {
+        self::assertSame(['crons' => ['environments' => ['staging']]], array_intersect_key($this->process(
+            ['crons' => ['environments' => ['production']]],
+            ['crons' => ['environments' => ['staging']]],
+        ), ['crons' => true]));
     }
 
     /**
