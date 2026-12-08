@@ -141,7 +141,7 @@ is not forwarded, the worker of the target transport otherwise (also with
 `scheduler.use_messenger_routing`). A retried message does not open a second check-in.
 
 When the trigger is a plain 5-field crontab expression (fields made of numbers or names, `*`, `,`,
-`-`, `/`), the bundle describes the monitor to the tracker, which creates or updates it on the first
+`-`, `/`, and `L`, `W`, `#` as in `0 0 L * *`, `0 9 15W * *`, `0 9 * * 5#3`; an alias such as `@daily` is expanded by the Scheduler first), the bundle describes the monitor to the tracker, which creates or updates it on the first
 check-in: the schedule, the timezone and the optional `checkinMargin` and `maxRuntime`. The timezone is
 the PHP timezone of the worker (`date.timezone`): a timezone passed to `RecurringMessage::cron()` is
 not carried to the monitor, so keep the crons in the PHP timezone (do not pass one). Any other trigger

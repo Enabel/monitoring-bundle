@@ -72,7 +72,7 @@ final class MonitorConfigFactoryTest extends TestCase
 
     public function testNamesAndStepsAreCronFields(): void
     {
-        foreach (['0 4 * * MON-FRI', '*/15 * * JAN *', '0 0 1,15 * 1-5', '0 0 ? * mon'] as $expression) {
+        foreach (['0 4 * * MON-FRI', '*/15 * * JAN *', '0 0 1,15 * 1-5', '0 0 ? * mon', '0 0 L * *', '0 9 15W * *', '0 9 LW * *', '0 0 * * 5L', '0 9 * * 5#3', '0 9 * * MON#2'] as $expression) {
             $config = (new MonitorConfigFactory())->fromScheduledStamp($this->stamp(new SerializedTrigger($expression)), new MonitoredCron('x'));
             self::assertSame($expression, $config?->getSchedule()->getValue(), $expression);
         }
@@ -80,9 +80,16 @@ final class MonitorConfigFactoryTest extends TestCase
 
     public function testFiveWordDescriptionsThatAreNotCronHaveNoMonitorConfig(): void
     {
-        foreach (['every 1 hour 30 minutes', 'every 1 day 12 hours', 'my custom trigger runs often', '0 4 * * FOO', '0 4 * * MONDAY'] as $description) {
+        foreach (['every 1 hour 30 minutes', 'every 1 day 12 hours', 'my custom trigger runs often', '0 4 * * FOO', '0 4 * * MONDAY', '0 4 * * #', '@reboot', '@daily', '0 0 LL * *'] as $description) {
             self::assertNull((new MonitorConfigFactory())->fromScheduledStamp($this->stamp(new SerializedTrigger($description)), new MonitoredCron('x')), $description);
         }
+    }
+
+    public function testAliasesReachTheMonitorExpanded(): void
+    {
+        $config = (new MonitorConfigFactory())->fromScheduledStamp($this->stamp(CronExpressionTrigger::fromSpec('@daily')), new MonitoredCron('x'));
+
+        self::assertSame('0 0 * * *', $config?->getSchedule()->getValue());
     }
 
     public function testJitterHasNoMonitorConfig(): void

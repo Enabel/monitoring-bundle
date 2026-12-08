@@ -22,7 +22,8 @@ final class MonitorConfigFactory
 {
     private const string NAME = 'JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC|SUN|MON|TUE|WED|THU|FRI|SAT';
     private const string VALUE = '(?:\d+|'.self::NAME.')';
-    private const string ITEM = '(?:\*|'.self::VALUE.'(?:-'.self::VALUE.')?)(?:\/\d+)?';
+    // "L", "LW", "15W", "5L" and "5#3" are the extended syntax of the cron library of the Scheduler.
+    private const string ITEM = '(?:\*|LW|L|'.self::VALUE.'(?:-'.self::VALUE.')?|'.self::VALUE.'[LW]|'.self::VALUE.'#\d+)(?:\/\d+)?';
     private const string FIELD = '(?:\?|'.self::ITEM.'(?:,'.self::ITEM.')*)';
     private const string CRON = '~^'.self::FIELD.'(?:\s+'.self::FIELD.'){4}$~i';
 
@@ -35,7 +36,8 @@ final class MonitorConfigFactory
     {
         $expression = trim((string) $stamp->messageContext->trigger);
 
-        // Digits, "*", ",", "-", "/" and month or weekday names, "?" alone: "every 1 hour 30 minutes" has five words too.
+        // Digits, "*", ",", "-", "/", L, W, # and month or weekday names, "?" alone: "every 1 hour 30 minutes" has five words too.
+        // An alias like @daily reaches us expanded: CronExpression::getExpression() returns "0 0 * * *".
         if (1 !== preg_match(self::CRON, $expression)) {
             return null;
         }
