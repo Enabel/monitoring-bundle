@@ -47,9 +47,14 @@ return static function (ContainerConfigurator $container): void {
 
     // A "service" handler gets no PsrLogMessageProcessor from MonologBundle: without it, a failed
     // message or command would reach the tracker as "... handling message {class} ...".
-    $services->set('enabel_monitoring.psr_log_message_processor', PsrLogMessageProcessor::class)
+    // The exception handler keeps the used fields: it reads the exception from the context once the
+    // processor has run, and would send nothing for "Import failed: {exception}". The SDK leaves the
+    // exception out of the context it attaches, and BeforeSend drops that context on the app channel.
+    $services->set('enabel_monitoring.psr_log_message_processor.exceptions', PsrLogMessageProcessor::class)
+        ->args(['$removeUsedContextFields' => false])
+        ->tag('monolog.processor', ['handler' => 'sentry_exceptions']);
+    $services->set('enabel_monitoring.psr_log_message_processor.messages', PsrLogMessageProcessor::class)
         ->args(['$removeUsedContextFields' => true])
-        ->tag('monolog.processor', ['handler' => 'sentry_exceptions'])
         ->tag('monolog.processor', ['handler' => 'sentry_messages']);
 
     // symfony/messenger is only suggested.

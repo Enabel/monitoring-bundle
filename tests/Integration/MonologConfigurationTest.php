@@ -55,6 +55,20 @@ final class MonologConfigurationTest extends TestCase
         self::assertSame('Handling message App\Message\Export failed', $events[1]->getExtra()['monolog.message'] ?? null);
     }
 
+    public function testExceptionPlaceholderStillOpensAnIssue(): void
+    {
+        $this->boot();
+
+        $this->logger()->error('Import failed: {exception}', ['exception' => new \RuntimeException('boom')]);
+
+        $events = $this->transport()->events();
+        self::assertCount(1, $events, 'The PSR-3 processor must not take the exception away from the issue handler.');
+        $exceptions = $events[0]->getExceptions();
+        self::assertCount(1, $exceptions);
+        self::assertSame(\RuntimeException::class, $exceptions[0]->getType());
+        self::assertSame('boom', $exceptions[0]->getValue());
+    }
+
     private function logsHandler(string $channel): ?LogsHandler
     {
         foreach ($this->logger($channel)->getHandlers() as $handler) {
