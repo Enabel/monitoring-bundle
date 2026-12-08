@@ -5,7 +5,7 @@
 Sends the errors, traces and logs of Enabel Symfony applications to a Sentry-compatible tracker
 ([Rustrak](https://monitor.enabel.be) at Enabel), with personal data stripped before they leave the
 application. The bundle prepends the Sentry and Monolog configuration an application would otherwise
-copy from one project to the next. Cron check-ins are planned.
+copy from one project to the next. Scheduled tasks can report to the tracker as cron check-ins.
 
 ## Installation
 
@@ -63,11 +63,14 @@ enabel_monitoring:
     logs_level: warning
     user_info: false
     http_headers: [user-agent, accept-language, content-type]
+    crons:
+        environments: [production]
 ```
 
 `logs_level` is the minimum Monolog level of the logs sent to the tracker (`debug` to `emergency`).
 `user_info` attaches the signed-in user to events, see below. `http_headers` is the allow list of
-request headers kept on events; a later config file replaces it, it is never merged. The values are
+request headers kept on events; a later config file replaces it, it is never merged. `crons.environments`
+lists the Sentry environments that send cron check-ins (see below), and behaves the same way. The values are
 read when the container is built: `%env(...)%` placeholders and parameters are not supported in them.
 
 ## What is sent
@@ -100,6 +103,47 @@ to `warning`, so your production logs keep real errors.
 
 When `symfony/messenger` is installed, the tracker logs are flushed after each message handled or
 failed: a worker runs for hours, and the SDK would otherwise flush at the end of the process.
+
+## Scheduled tasks as Rustrak crons
+
+With `symfony/scheduler` and `symfony/messenger` 8.2 or later (the bundle conflicts with older Scheduler
+versions), a scheduled message reports each run to the tracker as a cron check-in: `in_progress` when
+the worker starts it, then `ok` or `error` with its duration. It is opt-in, per message, with the
+`MonitoredCron` stamp and a slug.
+
+On a task declared with `#[AsCronTask]`, the stamp is given by class name, with its constructor
+arguments (an instance throws when the container is built):
+
+```php
+use Enabel\Monitoring\Scheduler\MonitoredCron;
+
+#[AsCronTask('30 4 * * *', stamps: [MonitoredCron::class => ['eip-export']])]
+// or by argument name, with a margin and a maximum runtime, both in minutes:
+#[AsCronTask('30 4 * * *', stamps: [MonitoredCron::class => ['slug' => 'eip-export', 'maxRuntime' => 30]])]
+```
+
+In a schedule provider, wrap the message in an envelope (`RecurringMessage` has no `withStamps()`):
+
+```php
+RecurringMessage::cron('30 4 * * *', Envelope::wrap($message, [new MonitoredCron('eip-export')]));
+
+// to run it on another transport
+RecurringMessage::cron('30 4 * * *', new RedispatchMessage(Envelope::wrap($message, [new MonitoredCron('eip-export')]), 'async'));
+```
+
+The check-ins are sent by the worker that handles the message: the scheduler worker when the message
+is not forwarded, the worker of the target transport otherwise (also with
+`scheduler.use_messenger_routing`). A retried message does not open a second check-in.
+
+When the trigger is a cron expression of exactly 5 fields, the bundle describes the monitor to the
+tracker, which creates or updates it on the first check-in: the schedule, the timezone of the worker
+(`date.timezone`, which the trigger does not carry) and the optional `checkinMargin` and `maxRuntime`.
+Any other trigger (`every`, jitter, ...) still sends check-ins, but the monitor must be created by
+hand in the tracker first, with the same slug.
+
+Check-ins are only sent when the client's environment is in `crons.environments` (`production` by
+default, and `SENTRY_ENVIRONMENT` is `$PLATFORM_ENVIRONMENT_TYPE` on Upsun) and a DSN is set. Monitoring
+never throws an exception into the worker.
 
 ## Upsun
 
