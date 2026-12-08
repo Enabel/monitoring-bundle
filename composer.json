@@ -33,6 +33,7 @@
         "symfony/yaml": "^8.0"
     },
     "conflict": {
+        "jean85/pretty-package-versions": "<2.0",
         "symfony/scheduler": "<8.2"
     },
     "suggest": {
