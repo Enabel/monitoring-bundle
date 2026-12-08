@@ -66,7 +66,7 @@ tester ; à reprendre si une tâche périodique doit être surveillée).
   `http-kernel`.
 - Suggérés : `symfony/messenger` (flush par message), `symfony/scheduler` (pont). Les services correspondants ne sont
   enregistrés que si les classes existent.
-- `conflict: { symfony/scheduler: <8.2 }` : le pont repose sur la 8.2 (`SerializedTrigger`, `ScheduledStamp` qui
+- `conflict: { symfony/scheduler: <8.2 }`, ajouté avec le pont en v0.2 (la v0.1 ne dépend pas du Scheduler) : le pont repose sur la 8.2 (`SerializedTrigger`, `ScheduledStamp` qui
   traverse les transports, option `stamps` de `#[AsCronTask]`). EAgle, Travel, Impala et EIP sont en 8.2.0 (lockfiles
   vérifiés le 2026-12-08). Le reste reste en `^8.0`. Mon choix.
 - L'application garde `SentryBundle` et `MonologBundle` dans `bundles.php` pour **tous** les environnements (une
@@ -87,8 +87,10 @@ tester ; à reprendre si une tâche périodique doit être surveillée).
 - `sentry_logs` : service `Sentry\SentryBundle\Monolog\LogsHandler`, `channels: [app]`, niveau réglable.
 - `sentry_exceptions` : `Sentry\Monolog\ExceptionToSentryIssueHandler` (hub, ERROR).
 - `sentry_messages` : `Sentry\Monolog\LogToSentryIssueHandler` (hub, ERROR, `fillExtraContext: false`).
-- `Monolog\Processor\PsrLogMessageProcessor` (`removeUsedContextFields: true`) étiqueté pour `sentry_exceptions` et
-  `sentry_messages`.
+- `Monolog\Processor\PsrLogMessageProcessor`, une instance par handler : `removeUsedContextFields: false` pour
+  `sentry_exceptions` (sinon un message `{exception}` perd son exception après le processor et n'ouvre aucune issue ;
+  le SDK retire déjà `exception` du contexte joint), `true` pour `sentry_messages`. Écart volontaire par rapport à
+  EAgle, qui a ce défaut.
 
 `framework.exceptions` (log_level des 4xx : 404/405 en info, 400/403 en warning) : injecté **en prod seulement**
 (lecture de `kernel.environment` au prepend). Mon choix : il fait partie de la recette pour garder les logs Upsun

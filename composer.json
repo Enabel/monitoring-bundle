@@ -33,8 +33,7 @@
         "symfony/yaml": "^8.0"
     },
     "conflict": {
-        "jean85/pretty-package-versions": "<2.0",
-        "symfony/scheduler": "<8.2"
+        "jean85/pretty-package-versions": "<2.0"
     },
     "suggest": {
         "symfony/messenger": "Flushes the tracker logs after each message handled by a worker",

@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Namespace `Enabel\Monitoring`, bundle class `Enabel\Monitoring\EnabelMonitoringBundle`, config root `enabel_monitoring`.
-- `php: >=8.4`; Symfony components `^8.0`; `conflict: { "symfony/scheduler": "<8.2" }`.
+- `php: >=8.4`; Symfony components `^8.0`; `conflict: { "symfony/scheduler": "<8.2" }` added with the cron bridge (Task 8), not in v0.1.
 - Require `sentry/sentry-symfony: ^5.17`, `symfony/monolog-bundle: ^4.0`; suggest `symfony/messenger`, `symfony/scheduler`; register their services only when `class_exists`.
 - Injected behaviour is EAgle's, verbatim: `config/packages/sentry.yaml` and `monolog.yaml` of EAgle at main are the reference.
 - Defaults: `logs_level: warning`, `user_info: false`, `http_headers: [user-agent, accept-language, content-type]`, `crons.environments: [production]`.
@@ -79,7 +79,7 @@
 
 **Interfaces:**
 - Consumes: Task 1 options and `TestKernel`; Task 2 `BeforeSend` service.
-- Produces: services `Sentry\SentryBundle\Monolog\LogsHandler` (`$level` = `logs_level`), `Sentry\Monolog\ExceptionToSentryIssueHandler`, `Sentry\Monolog\LogToSentryIssueHandler` (`fillExtraContext: false`), processor `enabel_monitoring.psr_log_message_processor`; Monolog handlers `sentry_logs` (channels `[app]`), `sentry_exceptions`, `sentry_messages`. `before_send`/`before_send_transaction` point to service id `Enabel\Monitoring\Sentry\BeforeSend` (Task 2).
+- Produces: services `Sentry\SentryBundle\Monolog\LogsHandler` (`$level` = `logs_level`), `Sentry\Monolog\ExceptionToSentryIssueHandler`, `Sentry\Monolog\LogToSentryIssueHandler` (`fillExtraContext: false`), processors `enabel_monitoring.psr_log_message_processor.exceptions` (`removeUsedContextFields: false`) and `.messages` (`true`); Monolog handlers `sentry_logs` (channels `[app]`), `sentry_exceptions`, `sentry_messages`. `before_send`/`before_send_transaction` point to service id `Enabel\Monitoring\Sentry\BeforeSend` (Task 2).
 
 Prepend the exact `sentry` block of EAgle (DSN, listeners off, `messenger.enabled: false`, `environment`, `release`, `traces_sample_rate`, `enable_logs`, `data_collection` with `user_info` and `http_headers.terms` from the bundle config). The bundle config is read in `prependExtension` with `$builder->getExtensionConfig('enabel_monitoring')` processed through the tree. `framework.exceptions` map (404/405 → info, 400/403 → warning) only when `kernel.environment` is `prod`.
 
