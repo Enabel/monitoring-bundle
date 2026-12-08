@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Symfony\Component\DependencyInjection\Loader\Configurator;
 
+use Enabel\Monitoring\Messenger\FlushSentryLogsAfterMessage;
 use Enabel\Monitoring\Sentry\BeforeSend;
 use Monolog\Level;
 use Monolog\Processor\PsrLogMessageProcessor;
@@ -18,6 +19,7 @@ use Sentry\Monolog\ExceptionToSentryIssueHandler;
 use Sentry\Monolog\LogToSentryIssueHandler;
 use Sentry\SentryBundle\Monolog\LogsHandler;
 use Sentry\State\HubInterface;
+use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
@@ -49,4 +51,11 @@ return static function (ContainerConfigurator $container): void {
         ->args(['$removeUsedContextFields' => true])
         ->tag('monolog.processor', ['handler' => 'sentry_exceptions'])
         ->tag('monolog.processor', ['handler' => 'sentry_messages']);
+
+    // symfony/messenger is only suggested.
+    if (class_exists(WorkerMessageHandledEvent::class)) {
+        // A worker runs for an hour: the SDK flushes the logs only at kernel.terminate or when a command ends.
+        $services->set(FlushSentryLogsAfterMessage::class)
+            ->tag('kernel.event_subscriber');
+    }
 };
