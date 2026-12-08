@@ -22,7 +22,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Kernel;
+use Symfony\Component\Messenger\MessengerBundle;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
+use Symfony\Component\Scheduler\SchedulerBundle;
 
 /**
  * Minimal application: boots the bundle with the given extension configuration
@@ -77,9 +79,18 @@ final class TestKernel extends Kernel
     {
         $bundles = [new FrameworkBundle(), new MonologBundle(), new SentryBundle(), new EnabelMonitoringBundle()];
 
+        // Only the tests that configure them boot with Messenger and the Scheduler.
+        if (isset($this->config['messenger'])) {
+            $bundles[] = new MessengerBundle();
+        }
+        if (isset($this->config['scheduler'])) {
+            $bundles[] = new SchedulerBundle();
+        }
+
         foreach ($bundles as $bundle) {
             if (!\in_array($bundle::class, $this->without, true)) {
-                yield $bundle;
+                // The bundles of Messenger and the Scheduler 8.2 are of the DI kernel (RequiredBundle), not BundleInterface.
+                yield $bundle; // @phpstan-ignore generator.valueType
             }
         }
     }
@@ -116,6 +127,10 @@ final class TestKernel extends Kernel
 
         // As in an application's .env, where an empty value disables tracing.
         $container->setParameter('env(SENTRY_TRACES_SAMPLE_RATE)', '');
+
+        if (isset($config['scheduler'])) {
+            $container->register(ScheduledTask::class, ScheduledTask::class)->setAutoconfigured(true);
+        }
 
         foreach ($config['parameters'] ?? [] as $name => $value) {
             if (!\is_string($value)) {

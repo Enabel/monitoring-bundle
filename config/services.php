@@ -76,6 +76,7 @@ return static function (ContainerConfigurator $container): void {
             ->args([
                 '$hub' => service(HubInterface::class),
                 '$monitorConfigFactory' => service(MonitorConfigFactory::class),
+                '$sendersLocator' => service('messenger.senders_locator')->nullOnInvalid(),
             ])
             ->tag('kernel.event_subscriber');
     }

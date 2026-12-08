@@ -19,15 +19,22 @@ use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Stamp\RedispatchStamp;
+use Symfony\Component\Messenger\Stamp\TrustStamp;
+use Symfony\Component\Messenger\Transport\Sender\SendersLocatorInterface;
+use Symfony\Component\Messenger\Transport\Sync\SyncTransport;
 use Symfony\Component\Scheduler\Messenger\ScheduledStamp;
 
 /**
  * Reports the runs of scheduled messages marked MonitoredCron as cron check-ins.
  *
- * The scheduler worker receives the message with a RedispatchStamp and only forwards it to its
- * transport (SendMessageMiddleware removes the stamp once sent): it is ignored there, so that the
- * worker that really handles the message sends the check-ins, once per run. A retry keeps the
- * CheckInStamp and so does not open a second check-in.
+ * The scheduler worker receives the message with a RedispatchStamp, and SendMessageMiddleware then
+ * forwards it to its senders. It only forwards it when it has senders: that is asked of the senders
+ * locator, as the middleware does. Then the worker that consumes the transport sends the check-ins,
+ * once per run. Without senders (no route, or the sync transport) the scheduler worker handles the
+ * message itself, RedispatchStamp or not, and sends them. A retry keeps the CheckInStamp and so
+ * does not open a second check-in.
+ *
+ * Monitoring never breaks a worker: whatever the SDK throws is swallowed.
  */
 final class SendCronCheckIns implements EventSubscriberInterface
 {
@@ -38,6 +45,7 @@ final class SendCronCheckIns implements EventSubscriberInterface
         private readonly HubInterface $hub,
         private readonly MonitorConfigFactory $monitorConfigFactory,
         private readonly array $environments,
+        private readonly ?SendersLocatorInterface $sendersLocator = null,
     ) {
     }
 
@@ -52,16 +60,20 @@ final class SendCronCheckIns implements EventSubscriberInterface
 
     public function onReceived(WorkerMessageReceivedEvent $event): void
     {
-        $envelope = $event->getEnvelope();
-        $cron = $this->monitoredCron($envelope);
-        $scheduled = $envelope->last(ScheduledStamp::class);
-        if (null === $cron || null === $scheduled || null !== $envelope->last(CheckInStamp::class)) {
-            return;
-        }
+        try {
+            $envelope = $event->getEnvelope();
+            $cron = $this->monitoredCron($envelope);
+            $scheduled = $envelope->last(ScheduledStamp::class);
+            if (null === $cron || null === $scheduled || null !== $envelope->last(CheckInStamp::class) || $this->isOnlyForwarded($envelope)) {
+                return;
+            }
 
-        $id = $this->hub->captureCheckIn($cron->slug, CheckInStatus::inProgress(), null, $this->monitorConfigFactory->fromScheduledStamp($scheduled, $cron));
-        if (null !== $id) {
-            $event->addStamps(new CheckInStamp($id, microtime(true)));
+            $id = $this->hub->captureCheckIn($cron->slug, CheckInStatus::inProgress(), null, $this->monitorConfigFactory->fromScheduledStamp($scheduled, $cron));
+            if (null !== $id) {
+                $event->addStamps(new CheckInStamp($id, microtime(true)));
+            }
+        } catch (\Throwable) {
+            // Never an exception from monitoring.
         }
     }
 
@@ -81,19 +93,47 @@ final class SendCronCheckIns implements EventSubscriberInterface
 
     private function close(Envelope $envelope, CheckInStatus $status): void
     {
-        $cron = $this->monitoredCron($envelope);
-        $stamp = $envelope->last(CheckInStamp::class);
-        if (null === $cron || null === $stamp) {
-            return;
+        try {
+            $cron = $this->monitoredCron($envelope);
+            $stamp = $envelope->last(CheckInStamp::class);
+            if (null === $cron || null === $stamp) {
+                return;
+            }
+
+            $this->hub->captureCheckIn($cron->slug, $status, microtime(true) - $stamp->startedAt, null, $stamp->checkInId);
+        } catch (\Throwable) {
+            // Never an exception from monitoring.
+        }
+    }
+
+    /**
+     * True when the scheduler worker only passes the message on to a transport (as
+     * SendMessageMiddleware does with a trusted RedispatchStamp and senders): another worker runs it.
+     */
+    private function isOnlyForwarded(Envelope $envelope): bool
+    {
+        if (null === $envelope->last(RedispatchStamp::class) || true !== $envelope->last(TrustStamp::class)?->isTrusted()) {
+            return false;
         }
 
-        $this->hub->captureCheckIn($cron->slug, $status, microtime(true) - $stamp->startedAt, null, $stamp->checkInId);
+        if (null === $this->sendersLocator) {
+            return true;
+        }
+
+        $senders = $this->sendersLocator->getSenders($envelope);
+        $forwarded = false;
+        foreach ($senders as $sender) {
+            // The sync transport runs the handler on the spot, in this worker.
+            $forwarded = $forwarded || !$sender instanceof SyncTransport;
+        }
+
+        return $forwarded;
     }
 
     private function monitoredCron(Envelope $envelope): ?MonitoredCron
     {
         $cron = $envelope->last(MonitoredCron::class);
-        if (null === $cron || null !== $envelope->last(RedispatchStamp::class)) {
+        if (null === $cron) {
             return null;
         }
 

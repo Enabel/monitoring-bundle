@@ -12,12 +12,19 @@ declare(strict_types=1);
 namespace Enabel\Monitoring\Tests\Scheduler;
 
 use Enabel\Monitoring\Scheduler\CheckInStamp;
+use Enabel\Monitoring\Scheduler\MonitorConfigFactory;
 use Enabel\Monitoring\Scheduler\MonitoredCron;
+use Enabel\Monitoring\Scheduler\SendCronCheckIns;
+use Enabel\Monitoring\Tests\App\InMemoryTransport;
+use Enabel\Monitoring\Tests\App\RoutedMessage;
 use Enabel\Monitoring\Tests\Integration\KernelTestTrait;
 use PHPUnit\Framework\TestCase;
 use Sentry\CheckIn;
 use Sentry\CheckInStatus;
+use Sentry\ClientBuilder;
 use Sentry\EventType;
+use Sentry\MonitorConfig;
+use Sentry\State\Hub;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Event\WorkerMessageFailedEvent;
@@ -25,6 +32,9 @@ use Symfony\Component\Messenger\Event\WorkerMessageHandledEvent;
 use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\Stamp\RedispatchStamp;
+use Symfony\Component\Messenger\Stamp\StampInterface;
+use Symfony\Component\Messenger\Stamp\TransportNamesStamp;
+use Symfony\Component\Messenger\Stamp\TrustStamp;
 use Symfony\Component\Scheduler\Generator\MessageContext;
 use Symfony\Component\Scheduler\Messenger\ScheduledStamp;
 use Symfony\Component\Scheduler\Trigger\SerializedTrigger;
@@ -103,16 +113,84 @@ final class SendCronCheckInsTest extends TestCase
         self::assertCount(1, $this->checkIns());
     }
 
-    public function testSchedulerWorkerThatOnlyRedispatchesSendsNothing(): void
+    public function testSchedulerWorkerThatOnlyForwardsToATransportSendsNothing(): void
     {
-        $this->boot(self::PRODUCTION);
+        $this->bootWithRouting(['async']);
 
-        $event = $this->receive($this->envelope()->with(new RedispatchStamp()));
+        $event = $this->receive($this->redispatched(new RoutedMessage()));
         self::assertNull($event->getEnvelope()->last(CheckInStamp::class));
 
-        $this->dispatcher()->dispatch(new WorkerMessageHandledEvent($this->envelope()->with(new RedispatchStamp()), 'scheduler_default'));
+        $this->dispatcher()->dispatch(new WorkerMessageHandledEvent($this->envelope(), 'scheduler_default'));
 
         self::assertSame([], $this->checkIns());
+    }
+
+    public function testTransportNamesOfARedispatchMessageCountAsAForward(): void
+    {
+        $this->bootWithRouting([]);
+
+        $this->receive($this->redispatched(new \stdClass(), new TransportNamesStamp(['async'])));
+
+        self::assertSame([], $this->checkIns());
+    }
+
+    public function testSchedulerWorkerThatHandlesAnUnroutedMessageSendsTheCheckIns(): void
+    {
+        // use_messenger_routing: the stamp stays on a message with no sender, which runs in this worker.
+        $this->bootWithRouting(['async']);
+
+        $event = $this->receive($this->redispatched(new \stdClass()));
+        $this->dispatcher()->dispatch(new WorkerMessageHandledEvent($event->getEnvelope(), 'scheduler_default'));
+
+        $checkIns = $this->checkIns();
+        self::assertCount(2, $checkIns);
+        self::assertSame((string) CheckInStatus::inProgress(), (string) $checkIns[0]->getStatus());
+        self::assertSame((string) CheckInStatus::ok(), (string) $checkIns[1]->getStatus());
+        self::assertSame($checkIns[0]->getId(), $checkIns[1]->getId());
+    }
+
+    public function testFailureOfAnUnroutedMessageClosesTheCheckInWithError(): void
+    {
+        $this->bootWithRouting(['async']);
+        $event = $this->receive($this->redispatched(new \stdClass()));
+
+        $this->dispatcher()->dispatch(new WorkerMessageFailedEvent($event->getEnvelope(), 'scheduler_default', new UnrecoverableMessageHandlingException('no retry')));
+
+        self::assertCount(2, $this->checkIns());
+    }
+
+    public function testSyncTransportRunsInTheSchedulerWorkerThatSendsTheCheckIns(): void
+    {
+        $this->bootWithRouting(['async'], 'sync://');
+
+        $this->receive($this->redispatched(new RoutedMessage()));
+
+        self::assertCount(1, $this->checkIns());
+    }
+
+    public function testExceptionOfTheSdkNeverReachesTheWorker(): void
+    {
+        $client = ClientBuilder::create([
+            'dsn' => 'http://public@localhost/1',
+            'environment' => 'production',
+            'default_integrations' => false,
+        ])->setTransport(new InMemoryTransport())->getClient();
+        // A hub whose check-in path fails, as a scope processor or a callback of the SDK could.
+        $hub = new class($client) extends Hub {
+            public function captureCheckIn(string $slug, CheckInStatus $status, $duration = null, ?MonitorConfig $monitorConfig = null, ?string $checkInId = null): ?string
+            {
+                throw new \RuntimeException('SDK failed');
+            }
+        };
+        $listener = new SendCronCheckIns($hub, new MonitorConfigFactory(), ['production']);
+
+        $received = new WorkerMessageReceivedEvent($this->envelope(), 'async');
+        $listener->onReceived($received);
+        $envelope = $this->envelope()->with(new CheckInStamp('id', microtime(true)));
+        $listener->onHandled(new WorkerMessageHandledEvent($envelope, 'async'));
+        $listener->onFailed(new WorkerMessageFailedEvent($envelope, 'async', new \RuntimeException('boom')));
+
+        self::assertNull($received->getEnvelope()->last(CheckInStamp::class));
     }
 
     public function testMessageWithoutMonitoredCronSendsNothing(): void
@@ -161,6 +239,28 @@ final class SendCronCheckInsTest extends TestCase
 
         self::assertSame([], $this->checkIns());
         self::assertNull($event->getEnvelope()->last(CheckInStamp::class));
+    }
+
+    /**
+     * @param list<string> $routed transports the RoutedMessage class is sent to
+     */
+    private function bootWithRouting(array $routed, string $routedTransport = 'in-memory://'): void
+    {
+        $this->boot([
+            'messenger' => [
+                'transports' => ['async' => 'in-memory://', 'direct' => $routedTransport],
+                'routing' => [RoutedMessage::class => 'sync://' === $routedTransport ? 'direct' : ($routed[0] ?? 'async')],
+            ],
+            'scheduler' => ['use_messenger_routing' => true],
+        ] + self::PRODUCTION);
+    }
+
+    /**
+     * What the scheduler worker receives with use_messenger_routing.
+     */
+    private function redispatched(object $message, StampInterface ...$stamps): Envelope
+    {
+        return new Envelope($message, [$this->scheduledStamp(), TrustStamp::trusted(), new RedispatchStamp(), new MonitoredCron('eip-export'), ...$stamps]);
     }
 
     private function envelope(): Envelope

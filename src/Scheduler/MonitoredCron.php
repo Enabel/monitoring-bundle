@@ -20,11 +20,15 @@ use Symfony\Component\Messenger\Stamp\StampInterface;
  *
  *     #[AsCronTask('30 4 * * *', stamps: [MonitoredCron::class => ['eip-export']])]
  *
- * or, with a margin and a maximum runtime (in minutes):
+ * or, with a margin and a maximum runtime (in minutes), by constructor argument name:
  *
  *     #[AsCronTask('30 4 * * *', stamps: [MonitoredCron::class => ['slug' => 'eip-export', 'checkinMargin' => 5, 'maxRuntime' => 30]])]
  *
- * RecurringMessage::cron(...)->withStamps(new MonitoredCron('eip-export')) works too.
+ * In a schedule provider, the message goes in an Envelope, wrapped in a RedispatchMessage when it
+ * is sent to a transport (RecurringMessage has no withStamps()):
+ *
+ *     RecurringMessage::cron('30 4 * * *', new Envelope($message, [new MonitoredCron('eip-export')]))
+ *     RecurringMessage::cron('30 4 * * *', new RedispatchMessage(new Envelope($message, [new MonitoredCron('eip-export')]), 'async'))
  */
 final class MonitoredCron implements StampInterface
 {
