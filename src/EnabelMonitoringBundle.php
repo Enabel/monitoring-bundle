@@ -70,6 +70,13 @@ final class EnabelMonitoringBundle extends AbstractBundle
 
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void
     {
+        // The Sentry recipe enables SentryBundle for prod only: without this check, dev would fail
+        // with a missing HubInterface service, or silently send nothing without MonologBundle.
+        if (!$builder->hasExtension('sentry') || !$builder->hasExtension('monolog')) {
+            throw new \LogicException('EnabelMonitoringBundle needs SentryBundle and MonologBundle enabled for all environments: set them to [\'all\' => true] in config/bundles.php.');
+        }
+        $this->rejectLeftoverSentryHandlers($builder);
+
         // The bundle's own configuration, as loadExtension() will receive it later.
         /** @var array{logs_level: string, user_info: bool, http_headers: list<string>} $config */
         $config = (new Processor())->processConfiguration(
@@ -126,6 +133,32 @@ final class EnabelMonitoringBundle extends AbstractBundle
                 ->end()
             ->end()
         ;
+    }
+
+    /**
+     * A Sentry handler left from an older setup (GlitchTip) would report every error a second time.
+     * The application's config blocks are read raw: prepend runs before they are merged, and a
+     * when@<env> block is among them only in its environment.
+     */
+    private function rejectLeftoverSentryHandlers(ContainerBuilder $builder): void
+    {
+        foreach ($builder->getExtensionConfig('monolog') as $config) {
+            if (!\is_array($config) || !\is_array($config['handlers'] ?? null)) {
+                continue;
+            }
+
+            foreach ($config['handlers'] as $name => $handler) {
+                if (!\is_array($handler) || \array_key_exists($name, self::MONOLOG_CONFIG['handlers'])) {
+                    continue;
+                }
+
+                $type = $handler['type'] ?? null;
+                $id = $handler['id'] ?? null;
+                if ('sentry' === $type || ('service' === $type && \is_string($id) && 'Sentry\Monolog\Handler' === ltrim($id, '\\'))) {
+                    throw new \LogicException(\sprintf('The Monolog handler "%s" sends errors to Sentry next to the handlers of EnabelMonitoringBundle (sentry_exceptions, sentry_messages): remove it from the Monolog configuration, or every error is reported twice.', $name));
+                }
+            }
+        }
     }
 
     /**

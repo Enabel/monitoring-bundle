@@ -50,10 +50,11 @@ final class TestKernel extends Kernel
     }
 
     /**
-     * @param array<string, array<string, mixed>> $config extension name => configuration, loaded after the defaults;
-     *                                                    the "parameters" key sets container parameters
+     * @param array<string, array<string, mixed>> $config  extension name => configuration, loaded after the defaults;
+     *                                                     the "parameters" key sets container parameters
+     * @param list<class-string>                  $without bundles left out, as an application that enables them in some environments only
      */
-    public function __construct(string $environment = 'test', private readonly array $config = [])
+    public function __construct(string $environment = 'test', private readonly array $config = [], private readonly array $without = [])
     {
         parent::__construct($environment, 'prod' !== $environment);
 
@@ -74,20 +75,23 @@ final class TestKernel extends Kernel
 
     public function registerBundles(): iterable
     {
-        yield new FrameworkBundle();
-        yield new MonologBundle();
-        yield new SentryBundle();
-        yield new EnabelMonitoringBundle();
+        $bundles = [new FrameworkBundle(), new MonologBundle(), new SentryBundle(), new EnabelMonitoringBundle()];
+
+        foreach ($bundles as $bundle) {
+            if (!\in_array($bundle::class, $this->without, true)) {
+                yield $bundle;
+            }
+        }
     }
 
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir().'/enabel_monitoring_tests/'.$this->getEnvironment().'/'.md5(serialize($this->config)).'/cache';
+        return sys_get_temp_dir().'/enabel_monitoring_tests/'.$this->getEnvironment().'/'.md5(serialize([$this->config, $this->without])).'/cache';
     }
 
     public function getLogDir(): string
     {
-        return sys_get_temp_dir().'/enabel_monitoring_tests/'.$this->getEnvironment().'/'.md5(serialize($this->config)).'/log';
+        return sys_get_temp_dir().'/enabel_monitoring_tests/'.$this->getEnvironment().'/'.md5(serialize([$this->config, $this->without])).'/log';
     }
 
     protected function configureContainer(ContainerBuilder $container, LoaderInterface $loader): void
@@ -101,10 +105,12 @@ final class TestKernel extends Kernel
         ]);
 
         $config = $this->config;
-        $sentry = $config['sentry'] ?? [];
-        $options = $sentry['options'] ?? [];
-        $sentry['options'] = (\is_array($options) ? $options : []) + ['transport' => InMemoryTransport::class];
-        $config['sentry'] = $sentry + ['dsn' => 'http://public@localhost/1'];
+        if (!\in_array(SentryBundle::class, $this->without, true)) {
+            $sentry = $config['sentry'] ?? [];
+            $options = $sentry['options'] ?? [];
+            $sentry['options'] = (\is_array($options) ? $options : []) + ['transport' => InMemoryTransport::class];
+            $config['sentry'] = $sentry + ['dsn' => 'http://public@localhost/1'];
+        }
 
         $container->register(InMemoryTransport::class, InMemoryTransport::class)->setPublic(true);
 
