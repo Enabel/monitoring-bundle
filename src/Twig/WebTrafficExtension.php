@@ -17,7 +17,8 @@ use Twig\TwigFunction;
 
 /**
  * enabel_web_traffic(): the script tag of Rustrak's Web Traffic plugin, built from the Sentry DSN.
- * Empty without a DSN or outside the configured Sentry environments.
+ * Empty without a DSN or outside the configured Sentry environments. A nonce, for a nonce-based
+ * Content Security Policy, is added as the tag's nonce attribute.
  */
 final class WebTrafficExtension extends AbstractExtension
 {
@@ -35,7 +36,7 @@ final class WebTrafficExtension extends AbstractExtension
         return [new TwigFunction('enabel_web_traffic', $this->scriptTag(...), ['is_safe' => ['html']])];
     }
 
-    public function scriptTag(): string
+    public function scriptTag(?string $nonce = null): string
     {
         $options = $this->hub->getClient()?->getOptions();
         $dsn = $options?->getDsn();
@@ -49,8 +50,9 @@ final class WebTrafficExtension extends AbstractExtension
         }
 
         return \sprintf(
-            '<script defer src="%s" data-project="%s" data-key="%s"></script>',
+            '<script defer src="%s"%s data-project="%s" data-key="%s"></script>',
             htmlspecialchars($origin.$dsn->getPath().'/public/web-traffic/script.js', \ENT_QUOTES),
+            null === $nonce || '' === $nonce ? '' : ' nonce="'.htmlspecialchars($nonce, \ENT_QUOTES).'"',
             htmlspecialchars($dsn->getProjectId(), \ENT_QUOTES),
             htmlspecialchars($dsn->getPublicKey(), \ENT_QUOTES),
         );

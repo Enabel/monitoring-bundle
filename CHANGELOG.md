@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.4.0](https://github.com/Enabel/monitoring-bundle/tree/v0.4.0) (2026-12-09)
+
+**Implemented enhancements:**
+
+- `enabel_web_traffic(nonce: ...)` adds the nonce of a nonce-based Content Security Policy (`'strict-dynamic'`) to the Web Traffic script tag.
+
 ## [v0.3.1](https://github.com/Enabel/monitoring-bundle/tree/v0.3.1) (2026-12-09)
 
 **Fixed bugs:**
