@@ -32,15 +32,21 @@ Then clean up what the recipes and older setups left behind:
   GlitchTip setup). It would report every error twice.
 - Do not declare Monolog handlers named `sentry_logs`, `sentry_exceptions` or `sentry_messages`: the
   bundle prepends them, and Monolog merges handlers of the same name, it cannot remove them.
+- Remove the service definitions of `Sentry\SentryBundle\Monolog\LogsHandler`,
+  `Sentry\Monolog\ExceptionToSentryIssueHandler` and `Sentry\Monolog\LogToSentryIssueHandler` (and the
+  `PsrLogMessageProcessor` tagged for the Sentry handlers) from `config/services.yaml`: the application's
+  definition replaces the bundle's without any error, and `logs_level` would no longer apply.
 
 The container build stops with a `LogicException` on the two mistakes that would otherwise go unnoticed
 or end in an obscure error:
 
 - SentryBundle or MonologBundle not enabled in the current environment: *EnabelMonitoringBundle needs
   SentryBundle and MonologBundle enabled for all environments*. Set both to `['all' => true]`.
-- A Monolog handler of `type: sentry`, or of `type: service` with `id: Sentry\Monolog\Handler`, left
-  from an older setup: *The Monolog handler "sentry" sends errors to Sentry next to the handlers of
-  EnabelMonitoringBundle*. Remove it, including from `when@prod` blocks.
+- A Monolog handler of `type: sentry`, or of `type: service` with an `id` of `Sentry\Monolog\Handler`,
+  `Sentry\Monolog\ExceptionToSentryIssueHandler`, `Sentry\Monolog\LogToSentryIssueHandler` or
+  `Sentry\SentryBundle\Monolog\LogsHandler`, left from an older setup under another name than the
+  bundle's: *The Monolog handler "sentry" sends to Sentry next to the handlers of EnabelMonitoringBundle*.
+  Remove it, including from `when@prod` blocks.
 
 ## Environment variables
 
