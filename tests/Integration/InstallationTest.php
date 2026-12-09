@@ -54,6 +54,9 @@ final class InstallationTest extends TestCase
         yield 'type sentry' => [['type' => 'sentry', 'level' => 'error', 'hub_id' => 'Sentry\\State\\HubInterface']];
         yield 'service' => [['type' => 'service', 'id' => 'Sentry\\Monolog\\Handler']];
         yield 'service with a leading backslash' => [['type' => 'service', 'id' => '\\Sentry\\Monolog\\Handler']];
+        yield 'exception handler of an older setup' => [['type' => 'service', 'id' => 'Sentry\\Monolog\\ExceptionToSentryIssueHandler']];
+        yield 'message handler of an older setup' => [['type' => 'service', 'id' => 'Sentry\\Monolog\\LogToSentryIssueHandler']];
+        yield 'logs handler of an older setup' => [['type' => 'service', 'id' => 'Sentry\\SentryBundle\\Monolog\\LogsHandler']];
     }
 
     /**
@@ -65,7 +68,7 @@ final class InstallationTest extends TestCase
         $kernel = new TestKernel('test', ['monolog' => ['handlers' => ['glitchtip' => $handler]]]);
 
         $this->expectException(\LogicException::class);
-        $this->expectExceptionMessage('The Monolog handler "glitchtip" sends errors to Sentry next to the handlers of EnabelMonitoringBundle (sentry_exceptions, sentry_messages): remove it from the Monolog configuration, or every error is reported twice.');
+        $this->expectExceptionMessage('The Monolog handler "glitchtip" sends to Sentry next to the handlers of EnabelMonitoringBundle (sentry_logs, sentry_exceptions, sentry_messages): remove it from the Monolog configuration, or every error or log is reported twice.');
 
         try {
             $kernel->boot();

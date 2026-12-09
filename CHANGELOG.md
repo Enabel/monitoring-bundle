@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.3.1](https://github.com/Enabel/monitoring-bundle/tree/v0.3.1) (2026-12-09)
+
+**Fixed bugs:**
+
+- The installation check also rejects a Monolog handler left from an older setup that points to `ExceptionToSentryIssueHandler`, `LogToSentryIssueHandler` or `LogsHandler` under another name than the bundle's: it would report every error or log twice.
+
 ## [v0.3.0](https://github.com/Enabel/monitoring-bundle/tree/v0.3.0) (2026-12-08)
 
 **Implemented enhancements:**

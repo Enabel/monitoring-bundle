@@ -58,6 +58,16 @@ final class EnabelMonitoringBundle extends AbstractBundle
     ];
 
     /**
+     * Sentry handler services an older setup may still declare under another name.
+     */
+    private const array SENTRY_HANDLER_SERVICES = [
+        'Sentry\\Monolog\\Handler',
+        ExceptionToSentryIssueHandler::class,
+        LogToSentryIssueHandler::class,
+        LogsHandler::class,
+    ];
+
+    /**
      * HttpKernel logs any 4xx as an error: keep the production logs for real errors (BeforeSend
      * drops 4xx from the tracker itself). A user opening something they may not see is expected.
      */
@@ -191,8 +201,8 @@ final class EnabelMonitoringBundle extends AbstractBundle
 
                 $type = $handler['type'] ?? null;
                 $id = $handler['id'] ?? null;
-                if ('sentry' === $type || ('service' === $type && \is_string($id) && 'Sentry\Monolog\Handler' === ltrim($id, '\\'))) {
-                    throw new \LogicException(\sprintf('The Monolog handler "%s" sends errors to Sentry next to the handlers of EnabelMonitoringBundle (sentry_exceptions, sentry_messages): remove it from the Monolog configuration, or every error is reported twice.', $name));
+                if ('sentry' === $type || ('service' === $type && \is_string($id) && \in_array(ltrim($id, '\\'), self::SENTRY_HANDLER_SERVICES, true))) {
+                    throw new \LogicException(\sprintf('The Monolog handler "%s" sends to Sentry next to the handlers of EnabelMonitoringBundle (sentry_logs, sentry_exceptions, sentry_messages): remove it from the Monolog configuration, or every error or log is reported twice.', $name));
                 }
             }
         }
