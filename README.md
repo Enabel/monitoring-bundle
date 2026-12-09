@@ -97,13 +97,11 @@ Never sent:
 - cookies, request bodies, the query string and stack frame variables;
 - request headers outside the `http_headers` allow list (the Upsun router adds the visitor's IP,
   country and network to the headers);
-- the log context of issues logged on the `app` channel, which may hold e-mail addresses (other
-  channels, such as `messenger` or `request`, only carry technical context and keep it);
 - 4xx HTTP exceptions (an `HttpExceptionInterface` with a status code below 500): scanners, refused access and invalid input would bury the real errors.
 
-The `{placeholder}` values of a message logged as an error are interpolated into the issue's message by
-the PSR-3 processor, on every channel: do not use personal data, such as an e-mail address, as a
-placeholder in an error message. Pass it in the context, which is dropped on the `app` channel.
+What the application writes in its logs reaches the tracker as written: the message (its
+`{placeholder}` values interpolated) and the log context, on issues and in the tracker logs alike.
+The tracker is the place where errors are investigated, and a log without its context says little.
 
 `user_info: true` adds the signed-in user (its Symfony identifier) and the impersonator, still
 without IP.

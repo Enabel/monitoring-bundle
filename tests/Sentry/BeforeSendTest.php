@@ -73,18 +73,19 @@ final class BeforeSendTest extends TestCase
         self::assertSame(['trace_id' => 'abc', 'data' => ['http.request.method' => 'GET']], $event->getContexts()['trace']);
     }
 
-    public function testAppLogContextStaysOutOfIssues(): void
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function channels(): iterable
     {
-        $event = Event::createEvent();
-        $event->setExtra(['monolog.channel' => 'app', 'monolog.context' => ['recipient' => 'jane.doe@enabel.be']]);
-
-        self::assertSame(['monolog.channel' => 'app'], (new BeforeSend())($event)?->getExtra());
+        yield 'app' => ['app'];
+        yield 'messenger' => ['messenger'];
     }
 
-    public function testOtherChannelsKeepTheirContextOnTheIssue(): void
+    #[DataProvider('channels')]
+    public function testLogContextIsKeptOnTheIssue(string $channel): void
     {
-        // Only the app channel goes to the Rustrak logs: elsewhere, the issue is the only copy.
-        $extra = ['monolog.channel' => 'messenger', 'monolog.context' => ['class' => 'App\\Message\\EipExport', 'retryCount' => 3]];
+        $extra = ['monolog.channel' => $channel, 'monolog.context' => ['recipient' => 'jane.doe@enabel.be', 'retryCount' => 3]];
         $event = Event::createEvent();
         $event->setExtra($extra);
 
