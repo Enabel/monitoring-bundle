@@ -188,6 +188,9 @@ day, and the address is never stored. Browsers that send Do Not Track are skippe
 plugin's *Respect Do Not Track* setting stays on (the default, an instance setting in the tracker).
 Pages are grouped by full URL, locale and ids included.
 
+With a nonce-based policy (`'strict-dynamic'`), a script without the page's nonce is blocked whatever
+the hosts allowed: pass it, `{{ enabel_web_traffic(nonce: csp_nonce('script')) }}`.
+
 With NelmioSecurityBundle, allow the tracker in the Content Security Policy: `script-src` for the
 script and `connect-src` for the page views it sends. An application without `connect-src` falls back
 to `default-src` for it: declaring `connect-src` drops that fallback, so copy `'self'` and the hosts

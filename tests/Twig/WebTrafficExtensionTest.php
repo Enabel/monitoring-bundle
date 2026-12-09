@@ -34,6 +34,14 @@ final class WebTrafficExtensionTest extends TestCase
         );
     }
 
+    public function testAddsTheNonceOfANonceBasedCsp(): void
+    {
+        self::assertSame(
+            '<script defer src="https://monitor.enabel.be/public/web-traffic/script.js" nonce="a&quot;b" data-project="2" data-key="abc123"></script>',
+            $this->extension('https://abc123@monitor.enabel.be/2', 'production')->scriptTag('a"b'),
+        );
+    }
+
     public function testRendersNothingOutsideTheListedEnvironments(): void
     {
         self::assertSame('', $this->extension('https://abc123@monitor.enabel.be/2', 'preview')->scriptTag());

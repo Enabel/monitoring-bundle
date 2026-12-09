@@ -26,6 +26,14 @@ final class WebTrafficTest extends TestCase
         );
     }
 
+    public function testLayoutPassesANonceByName(): void
+    {
+        self::assertSame(
+            '<head><script defer src="http://localhost/public/web-traffic/script.js" nonce="n0nce" data-project="1" data-key="public"></script></head>',
+            $this->render(['twig' => [], 'sentry' => ['options' => ['environment' => 'production']]], "<head>{{ enabel_web_traffic(nonce: 'n0nce') }}</head>"),
+        );
+    }
+
     public function testLayoutRendersNothingInAnotherEnvironment(): void
     {
         self::assertSame('<head></head>', $this->render(['twig' => [], 'sentry' => ['options' => ['environment' => 'test']]]));
@@ -34,11 +42,11 @@ final class WebTrafficTest extends TestCase
     /**
      * @param array<string, array<string, mixed>> $config
      */
-    private function render(array $config): string
+    private function render(array $config, string $template = '<head>{{ enabel_web_traffic() }}</head>'): string
     {
         $twig = $this->boot($config)->get('twig');
         self::assertInstanceOf(Environment::class, $twig);
 
-        return $twig->createTemplate('<head>{{ enabel_web_traffic() }}</head>')->render();
+        return $twig->createTemplate($template)->render();
     }
 }
