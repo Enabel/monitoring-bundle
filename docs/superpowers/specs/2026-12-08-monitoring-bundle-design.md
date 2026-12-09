@@ -1,6 +1,6 @@
 # enabel/monitoring-bundle : design
 
-> **v0.5.0:** the log context is no longer dropped from `app` channel issues, and `sentry_messages` uses `fillExtraContext: true`. What follows describes v0.1.
+> **v0.5.0:** the log context is no longer dropped from `app` channel issues, and `sentry_messages` uses `fillExtraContext: true`. What follows describes v0.1-v0.2.
 
 Date : 2026-12-08. Statut : à valider.
 
