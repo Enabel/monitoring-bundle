@@ -30,7 +30,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Injects the Sentry and Monolog configuration of Enabel applications: errors, traces and logs go to
- * the tracker (no-op without SENTRY_DSN), with personal data stripped. Prepended, so that the
+ * the tracker (no-op without SENTRY_DSN), with the request's personal data stripped. Prepended, so that the
  * application's own config/packages files win.
  */
 final class EnabelMonitoringBundle extends AbstractBundle

@@ -3,8 +3,8 @@
 [![CI](https://github.com/Enabel/monitoring-bundle/actions/workflows/ci.yml/badge.svg)](https://github.com/Enabel/monitoring-bundle/actions/workflows/ci.yml)
 
 Sends the errors, traces and logs of Enabel Symfony applications to a Sentry-compatible tracker
-([Rustrak](https://monitor.enabel.be) at Enabel), with personal data stripped before they leave the
-application. The bundle prepends the Sentry and Monolog configuration an application would otherwise
+([Rustrak](https://monitor.enabel.be) at Enabel), with the request's personal data (client IP, cookies,
+bodies, query string, headers) stripped before they leave the application. The bundle prepends the Sentry and Monolog configuration an application would otherwise
 copy from one project to the next. Scheduled tasks can report to the tracker as cron check-ins, and
 pages can load the tracker's Web Traffic script.
 

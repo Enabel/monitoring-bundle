@@ -1,6 +1,6 @@
 {
     "name": "enabel/monitoring-bundle",
-    "description": "Errors, traces, logs, cron check-ins and web traffic of Enabel Symfony applications sent to a Sentry-compatible tracker, with personal data stripped",
+    "description": "Errors, traces, logs, cron check-ins and web traffic of Enabel Symfony applications sent to a Sentry-compatible tracker, with the request's personal data stripped",
     "license": "MIT",
     "type": "symfony-bundle",
     "keywords": [
