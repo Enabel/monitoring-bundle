@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.5.0](https://github.com/Enabel/monitoring-bundle/tree/v0.5.0) (2026-12-09)
+
+**Breaking change:**
+
+- The log context is kept on issues of the `app` channel too, and on issues logged without an exception: what an application writes in its logs reaches the tracker as written. The request data rules (client IP, cookies, bodies, query string, headers outside the allow list) are unchanged. Before upgrading, review what the application logs as an error on the `app` channel: e-mail addresses passed in the context, as the v0.4 README advised, now reach the tracker.
+
 ## [v0.4.0](https://github.com/Enabel/monitoring-bundle/tree/v0.4.0) (2026-12-09)
 
 **Implemented enhancements:**

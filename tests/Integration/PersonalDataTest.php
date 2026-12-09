@@ -22,7 +22,7 @@ final class PersonalDataTest extends TestCase
 {
     use KernelTestTrait;
 
-    public function testRequestEventCarriesNoIpNorContext(): void
+    public function testRequestEventCarriesNoIpButItsLogContext(): void
     {
         $this->boot(['enabel_monitoring' => ['user_info' => true]]);
         self::assertNotNull($this->kernel);
@@ -33,7 +33,7 @@ final class PersonalDataTest extends TestCase
         $json = $this->issueJson();
         self::assertStringContainsString('log-error', $json, 'The event must come from the request.');
         self::assertStringNotContainsString(TestKernel::clientIp(), $json);
-        self::assertStringNotContainsString(TestKernel::email(), $json);
+        self::assertStringContainsString(TestKernel::email(), $json, 'The log context helps debugging, on the app channel too.');
     }
 
     public function testMessengerChannelKeepsContext(): void
@@ -42,7 +42,16 @@ final class PersonalDataTest extends TestCase
 
         $this->logger('messenger')->error('Something failed', ['exception' => new \RuntimeException('Something failed'), 'email' => TestKernel::email()]);
 
-        self::assertStringContainsString(TestKernel::email(), $this->issueJson(), 'Technical context of other channels helps debugging.');
+        self::assertStringContainsString(TestKernel::email(), $this->issueJson(), 'The log context helps debugging.');
+    }
+
+    public function testErrorWithoutExceptionKeepsItsContext(): void
+    {
+        $this->boot();
+
+        $this->logger('app')->error('Notification not sent', ['recipient' => TestKernel::email()]);
+
+        self::assertStringContainsString(TestKernel::email(), $this->issueJson(), 'The log context helps debugging.');
     }
 
     private function issueJson(): string

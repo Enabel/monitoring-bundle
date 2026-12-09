@@ -22,9 +22,9 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  *   input): they would bury the real errors. Filtered on the status code, not a list of classes.
  * - user_info gives the signed-in user and the impersonator, and the client IP in three places
  *   (user, request env, root span data): the IP is dropped from all of them.
- * - ExceptionToSentryIssueHandler attaches the whole log context to the issue. On the app channel,
- *   it may hold e-mail addresses and goes to the Rustrak logs (kept for a shorter time): dropped from
- *   the issue. Other channels (messenger, request) only carry technical context, kept on the issue.
+ *
+ * The log context the Monolog handlers attach to an issue is kept, on every channel: what an
+ * application writes in its logs is meant to reach the tracker, where errors are investigated.
  */
 final class BeforeSend
 {
@@ -47,12 +47,6 @@ final class BeforeSend
         if (\is_array($trace) && isset($trace['data']) && \is_array($trace['data']) && \array_key_exists('net.peer.ip', $trace['data'])) {
             unset($trace['data']['net.peer.ip']);
             $event->setContext('trace', $trace);
-        }
-
-        $extra = $event->getExtra();
-        if ('app' === ($extra['monolog.channel'] ?? null) && \array_key_exists('monolog.context', $extra)) {
-            unset($extra['monolog.context']);
-            $event->setExtra($extra);
         }
 
         return $event;

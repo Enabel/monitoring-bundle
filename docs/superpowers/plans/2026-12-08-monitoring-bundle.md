@@ -1,5 +1,7 @@
 # enabel/monitoring-bundle Implementation Plan
 
+> **v0.5.0:** the log context is no longer dropped from `app` channel issues, and `sentry_messages` uses `fillExtraContext: true`. This plan describes v0.1-v0.2.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Ship the EAgle Sentry/Monolog setup as `enabel/monitoring-bundle` (v0.1), add the Scheduler → Rustrak cron bridge (v0.2), a Symfony Flex recipe for both, and move EAgle onto it.
